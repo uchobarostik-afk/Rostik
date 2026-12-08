@@ -63,6 +63,8 @@ public class MenuScreen extends Screen {
             field(x, y, 188, "Нік друга", 16);
         } else if (tab == 4) {
             field(x, y, 188, "/команда", 200);
+        } else if (tab == 8) {
+            field(x, y, 140, "год:хв, напр. 18:30", 5);
         }
     }
 
@@ -225,20 +227,28 @@ public class MenuScreen extends Screen {
                         () -> client.setScreen(new ParticleEditorScreen()));
             }
             case 8 -> {
-                button(ctx, "Час: " + Tweaks.TIMES[Math.floorMod(c.timeMode, Tweaks.TIMES.length)], cx, y + 30, 226,
-                        mouseX, mouseY, a, () -> c.timeMode = (c.timeMode + 1) % Tweaks.TIMES.length);
-                button(ctx, "Погода: " + Tweaks.WEATHER[Math.floorMod(c.weatherMode, Tweaks.WEATHER.length)], cx, y + 52,
-                        226, mouseX, mouseY, a, () -> c.weatherMode = (c.weatherMode + 1) % Tweaks.WEATHER.length);
-                int ty = y + 80;
+                button(ctx, "Задати час", cx + 146, y + 30, 80, mouseX, mouseY, a, this::applyTime);
+                int mode = Math.floorMod(c.timeMode, Tweaks.TIMES.length);
+                String timeLabel = mode == Tweaks.TIMES.length - 1 ? "Свій " + Tweaks.clock(c.customTime) : Tweaks.TIMES[mode];
+                button(ctx, "Час: " + timeLabel, cx, y + 52, 226, mouseX, mouseY, a,
+                        () -> c.timeMode = (c.timeMode + 1) % Tweaks.TIMES.length);
+                text(ctx, "Погода (натисни потрібну)", cx, y + 76, Theme.MUTED, a);
+                for (int i = 0; i < Tweaks.WEATHER.length; i++) {
+                    int id = i;
+                    String label = (c.weatherMode == i ? "● " : "") + Tweaks.WEATHER[i];
+                    button(ctx, label, cx + (i % 2) * 116, y + 88 + (i / 2) * 20, 110, mouseX, mouseY, a,
+                            () -> c.weatherMode = id);
+                }
+                int ty = y + 134;
                 toggleAt(ctx, "Плавн. хотбар", () -> c.smoothHotbar, () -> c.smoothHotbar = !c.smoothHotbar, cx, ty, a, dt);
                 toggleAt(ctx, "Плавн. інв.", () -> c.smoothInventory, () -> c.smoothInventory = !c.smoothInventory,
                         cx + 116, ty, a, dt);
-                toggleAt(ctx, "Авто-спринт", () -> c.autoSprint, () -> c.autoSprint = !c.autoSprint, cx, ty + 22, a, dt);
-                toggleAt(ctx, "Інструмент", () -> c.toolWarning, () -> c.toolWarning = !c.toolWarning, cx + 116, ty + 22, a, dt);
-                toggleAt(ctx, "Елітри", () -> c.elytraWarning, () -> c.elytraWarning = !c.elytraWarning, cx, ty + 44, a, dt);
-                toggleAt(ctx, "Інв. повний", () -> c.fullWarning, () -> c.fullWarning = !c.fullWarning, cx + 116, ty + 44, a, dt);
-                toggleAt(ctx, "Голод", () -> c.hungerWarning, () -> c.hungerWarning = !c.hungerWarning, cx, ty + 66, a, dt);
-                toggleAt(ctx, "Перерва", () -> c.breakReminder, () -> c.breakReminder = !c.breakReminder, cx + 116, ty + 66, a, dt);
+                toggleAt(ctx, "Авто-спринт", () -> c.autoSprint, () -> c.autoSprint = !c.autoSprint, cx, ty + 20, a, dt);
+                toggleAt(ctx, "Інструмент", () -> c.toolWarning, () -> c.toolWarning = !c.toolWarning, cx + 116, ty + 20, a, dt);
+                toggleAt(ctx, "Елітри", () -> c.elytraWarning, () -> c.elytraWarning = !c.elytraWarning, cx, ty + 40, a, dt);
+                toggleAt(ctx, "Інв. повний", () -> c.fullWarning, () -> c.fullWarning = !c.fullWarning, cx + 116, ty + 40, a, dt);
+                toggleAt(ctx, "Голод", () -> c.hungerWarning, () -> c.hungerWarning = !c.hungerWarning, cx, ty + 60, a, dt);
+                toggleAt(ctx, "Перерва", () -> c.breakReminder, () -> c.breakReminder = !c.breakReminder, cx + 116, ty + 60, a, dt);
             }
             default -> {
                 int i = 0;
@@ -285,6 +295,9 @@ public class MenuScreen extends Screen {
         if (list.isEmpty()) text(ctx, "Міток ще немає", cx, y + 58, Theme.MUTED, a);
         if (Sharing.pending != null) {
             button(ctx, "Прийняти: " + Sharing.pending.name, cx, y + 138, 226, mx, my, a, Sharing::accept);
+        }
+        if (Sharing.pending == null) {
+            toggleAt(ctx, "Крутити карту", () -> c.mapRotate, () -> c.mapRotate = !c.mapRotate, cx, y + 138, a, dt);
         }
         int ty = y + 162;
         toggleAt(ctx, "Мінікарта", () -> c.minimap, () -> c.minimap = !c.minimap, cx, ty, a, dt);
@@ -357,6 +370,12 @@ public class MenuScreen extends Screen {
         else c.blue = value;
         c.accent = 5;
         return true;
+    }
+
+    private void applyTime() {
+        if (fields.isEmpty()) return;
+        if (Tweaks.setClock(fields.get(0).getText())) fields.get(0).setText("");
+        else Extras.notify("Впиши час так: 18:30");
     }
 
     private void addWaypoint() {
@@ -510,6 +529,10 @@ public class MenuScreen extends Screen {
                 fields.get(0).setText("");
             }
             waitingKey = false;
+            return true;
+        }
+        if (tab == 8 && (input.key() == GLFW.GLFW_KEY_ENTER || input.key() == GLFW.GLFW_KEY_KP_ENTER)) {
+            applyTime();
             return true;
         }
         if (input.key() == GLFW.GLFW_KEY_RIGHT_SHIFT && !(getFocused() instanceof TextFieldWidget)) {

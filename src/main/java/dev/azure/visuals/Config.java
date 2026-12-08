@@ -30,6 +30,8 @@ public class Config {
     public boolean infoSession = false, infoDistance = false, infoDeaths = false, infoMemory = false;
     public int particleType = 0, particleAmount = 1, timeMode = 0, weatherMode = 0;
     public int[] drawing = new int[64];
+    public int customTime = 6000;
+    public boolean mapRotate = true;
 
     public boolean minimap = true, screenMarker = true, navigation = true, economy = false;
 

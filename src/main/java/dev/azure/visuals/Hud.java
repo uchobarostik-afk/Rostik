@@ -147,10 +147,8 @@ public final class Hud {
             list(ctx, "fps", 6, 24, List.of("FPS " + mc.getCurrentFps() + " | Ping " + ping + " ms"));
         }
         if (c.coords) {
-            String[] dirs = {"Пд", "Зх", "Пн", "Сх"};
-            int dir = Math.floorMod(Math.round(mc.player.getYaw() / 90f), 4);
             list(ctx, "coords", 6, 42, List.of("XYZ " + mc.player.getBlockX() + " " + mc.player.getBlockY()
-                    + " " + mc.player.getBlockZ() + " [" + dirs[dir] + "]"));
+                    + " " + mc.player.getBlockZ()));
         }
         List<String> misc = new ArrayList<>();
         if (c.clock) misc.add("Час " + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
@@ -179,11 +177,11 @@ public final class Hud {
                 if (lines.size() == 6) break;
             }
             if (lines.isEmpty() && editing) lines.add("Мітки");
-            list(ctx, "waypoints", sw - 130, 112, lines);
+            list(ctx, "waypoints", sw - 130, 118, lines);
         }
         if (c.friendHud) {
             List<String> lines = FRIENDS.isEmpty() && editing ? List.of("Друзі поруч") : FRIENDS;
-            list(ctx, "friends", sw - 130, 190, lines);
+            list(ctx, "friends", sw - 130, 196, lines);
         }
         if (c.minimap) {
             int[] box = place(ctx, "minimap", sw - Minimap.VIEW - 8, 8, Minimap.VIEW, Minimap.VIEW + 14);
