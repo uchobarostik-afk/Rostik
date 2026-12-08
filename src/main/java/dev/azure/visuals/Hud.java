@@ -34,6 +34,7 @@ public final class Hud {
     private static final int[] COUNTS = new int[5];
     private static final List<String> FRIENDS = new ArrayList<>();
     private static int ticks;
+    static boolean hidden;
 
     /** Heavier lookups run twice a second instead of every frame. */
     private static void refresh(MinecraftClient mc) {
@@ -126,7 +127,7 @@ public final class Hud {
     static void render(DrawContext ctx) {
         MinecraftClient mc = MinecraftClient.getInstance();
         BOUNDS.clear();
-        if (mc.player == null || mc.world == null || mc.options.hudHidden) return;
+        if (mc.player == null || mc.world == null || mc.options.hudHidden || hidden) return;
         Config c = AzureVisuals.config;
         TextRenderer font = mc.textRenderer;
         boolean editing = mc.currentScreen instanceof HudEditorScreen;
@@ -257,6 +258,9 @@ public final class Hud {
                 ctx.fill(x + 8, y + 28, x + 8 + (int) (124 * shownHealth), y + 32, Theme.fade(Theme.accent(), a));
             }
         }
+        HitParticles.render(ctx, mc);
+        Info.bars(ctx, mc);
+        list(ctx, "info", 6, 140, editing && Info.LINES.isEmpty() ? List.of("Інформація") : Info.LINES);
         Extras.renderNotes(ctx);
         if (c.lowHpWarning && mc.player.getHealth() > 0 && mc.player.getHealth() <= 6) {
             ctx.drawCenteredTextWithShadow(font, "Мало здоров'я!", sw / 2, sh / 2 - 30, 0xFFFF5555);

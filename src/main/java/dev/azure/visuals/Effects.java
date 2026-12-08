@@ -2,7 +2,6 @@ package dev.azure.visuals;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.particle.DustParticleEffect;
 
@@ -13,19 +12,6 @@ public final class Effects {
 
     private static DustParticleEffect dust(int rgb, float size) {
         return new DustParticleEffect(rgb, size);
-    }
-
-    static void hit(LivingEntity e) {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.world == null) return;
-        DustParticleEffect d = dust(Theme.rgb(), 0.8f);
-        for (int i = 0; i < (AzureVisuals.config.economy ? 6 : 14); i++) {
-            mc.world.addParticleClient(d,
-                    e.getX() + (Math.random() - 0.5) * 1.2,
-                    e.getY() + Math.random() * e.getHeight(),
-                    e.getZ() + (Math.random() - 0.5) * 1.2,
-                    0, 0, 0);
-        }
     }
 
     static void tick(MinecraftClient mc) {

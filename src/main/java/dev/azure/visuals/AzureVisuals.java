@@ -34,6 +34,10 @@ public class AzureVisuals implements ClientModInitializer {
         KeyBinding friendKey = key("friend", GLFW.GLFW_KEY_G, category);
         KeyBinding zoomKey = key("zoom", GLFW.GLFW_KEY_C, category);
         KeyBinding acceptKey = key("accept", GLFW.GLFW_KEY_N, category);
+        KeyBinding stopwatchKey = key("stopwatch", GLFW.GLFW_KEY_K, category);
+        KeyBinding copyKey = key("copy", GLFW.GLFW_KEY_J, category);
+        KeyBinding hideKey = key("hide", GLFW.GLFW_KEY_O, category);
+        Tweaks.registerInventoryAnimation();
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (menuKey.wasPressed()) client.setScreen(new MenuScreen());
@@ -46,6 +50,11 @@ public class AzureVisuals implements ClientModInitializer {
             runBinds(client);
             while (acceptKey.wasPressed()) Sharing.accept();
             Minimap.tick(client);
+            while (stopwatchKey.wasPressed()) Info.toggleStopwatch();
+            while (copyKey.wasPressed()) Info.copyCoords(client);
+            while (hideKey.wasPressed()) Hud.hidden = !Hud.hidden;
+            Tweaks.tick(client);
+            Info.tick(client);
             Navigation.tick(client);
             Extras.zooming = config.zoom && client.currentScreen == null && zoomKey.isPressed();
             Extras.tick(client);
@@ -63,7 +72,7 @@ public class AzureVisuals implements ClientModInitializer {
             if (world.isClient() && entity instanceof LivingEntity living && !living.isInvisible()) {
                 Hud.setTarget(living);
                 Extras.hit();
-                if (config.hitParticles) Effects.hit(living);
+                if (config.hitParticles) HitParticles.spawn(living);
             }
             return ActionResult.PASS;
         });

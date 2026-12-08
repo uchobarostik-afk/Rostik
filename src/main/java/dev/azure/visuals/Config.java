@@ -21,6 +21,16 @@ public class Config {
 
     public boolean notifications = true, itemCounter = true, combat = true, animations = true;
     public boolean zoom = true;
+    public boolean smoothHotbar = true, smoothInventory = true, autoSprint = false;
+    public boolean attackBar = true, cooldownBar = true;
+    public boolean toolWarning = true, elytraWarning = true, fullWarning = true, hungerWarning = true;
+    public boolean totemAlert = true, breakReminder = false;
+    public boolean infoBiome = false, infoLight = false, infoChunk = false, infoDay = false, infoNether = false;
+    public boolean infoSaturation = false, infoSlots = false, infoHeld = false, infoBlock = false;
+    public boolean infoSession = false, infoDistance = false, infoDeaths = false, infoMemory = false;
+    public int particleType = 0, particleAmount = 1, timeMode = 0, weatherMode = 0;
+    public int[] drawing = new int[64];
+
     public boolean minimap = true, screenMarker = true, navigation = true, economy = false;
 
     public int accent = 0;

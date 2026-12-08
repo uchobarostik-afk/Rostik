@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.function.BooleanSupplier;
 
 public class MenuScreen extends Screen {
-    private static final String[] TABS = {"HUD", "Візуали", "Мітки", "Друзі", "Бінди", "Стиль", "Профілі"};
+    private static final String[] TABS = {"HUD", "Візуали", "Мітки", "Друзі", "Бінди", "Стиль", "Профілі", "Удар", "Світ", "Інфо"};
     private static final int W = 316, H = 240, SIDE = 70, PER_PAGE = 5;
     private static int tab = 0;
     private static final int SLIDER_OFFSET = 14, SLIDER_WIDTH = 180;
@@ -114,7 +114,7 @@ public class MenuScreen extends Screen {
         text(ctx, "§lAzure", x + 10, y + 10, Theme.accent(), ease);
 
         for (int i = 0; i < TABS.length; i++) {
-            int ty = y + 30 + i * 22;
+            int ty = y + 24 + i * 21;
             int index = i;
             boolean hover = inside(mouseX, mouseY, x + 4, ty, SIDE - 8, 18);
             float glow = animate("tab" + i, i == tab ? 1f : hover ? 0.4f : 0f, dt);
@@ -184,7 +184,7 @@ public class MenuScreen extends Screen {
                 text(ctx, "C (тримати): зум", cx, y + 196, Theme.MUTED, a);
                 text(ctx, "Правий Shift: меню", cx, y + 208, Theme.MUTED, a);
             }
-            default -> {
+            case 6 -> {
                 String[] presets = {"PvP", "Виживання", "Будівництво"};
                 text(ctx, "Готові набори", cx, y + 32, Theme.MUTED, a);
                 for (int i = 0; i < 3; i++) {
@@ -205,6 +205,58 @@ public class MenuScreen extends Screen {
                     button(ctx, "Завантажити " + slot, cx + 116, by, 110, mouseX, mouseY, a,
                             () -> Extras.notify(c.loadProfile(slot) ? "Профіль " + slot + " увімкнено" : "Профіль порожній"));
                 }
+            }
+            case 7 -> {
+                int i = 0;
+                toggle(ctx, i++, "Партикли", () -> c.hitParticles, () -> c.hitParticles = !c.hitParticles, cx, a, dt);
+                toggle(ctx, i++, "Шкала удару", () -> c.attackBar, () -> c.attackBar = !c.attackBar, cx, a, dt);
+                toggle(ctx, i++, "Кулдаун", () -> c.cooldownBar, () -> c.cooldownBar = !c.cooldownBar, cx, a, dt);
+                toggle(ctx, i++, "Тотем", () -> c.totemAlert, () -> c.totemAlert = !c.totemAlert, cx, a, dt);
+                int count = HitParticles.NAMES.length;
+                button(ctx, "‹", cx, y + 78, 20, mouseX, mouseY, a,
+                        () -> c.particleType = Math.floorMod(c.particleType - 1, count));
+                button(ctx, HitParticles.NAMES[Math.floorMod(c.particleType, count)], cx + 24, y + 78, 178,
+                        mouseX, mouseY, a, () -> c.particleType = (c.particleType + 1) % count);
+                button(ctx, "›", cx + 206, y + 78, 20, mouseX, mouseY, a,
+                        () -> c.particleType = (c.particleType + 1) % count);
+                button(ctx, "Кількість: " + HitParticles.AMOUNTS[Math.floorMod(c.particleAmount, 3)], cx, y + 100, 226,
+                        mouseX, mouseY, a, () -> c.particleAmount = (c.particleAmount + 1) % 3);
+                button(ctx, "Намалювати свій партикл", cx, y + 122, 226, mouseX, mouseY, a,
+                        () -> client.setScreen(new ParticleEditorScreen()));
+            }
+            case 8 -> {
+                button(ctx, "Час: " + Tweaks.TIMES[Math.floorMod(c.timeMode, Tweaks.TIMES.length)], cx, y + 30, 226,
+                        mouseX, mouseY, a, () -> c.timeMode = (c.timeMode + 1) % Tweaks.TIMES.length);
+                button(ctx, "Погода: " + Tweaks.WEATHER[Math.floorMod(c.weatherMode, Tweaks.WEATHER.length)], cx, y + 52,
+                        226, mouseX, mouseY, a, () -> c.weatherMode = (c.weatherMode + 1) % Tweaks.WEATHER.length);
+                int ty = y + 80;
+                toggleAt(ctx, "Плавн. хотбар", () -> c.smoothHotbar, () -> c.smoothHotbar = !c.smoothHotbar, cx, ty, a, dt);
+                toggleAt(ctx, "Плавн. інв.", () -> c.smoothInventory, () -> c.smoothInventory = !c.smoothInventory,
+                        cx + 116, ty, a, dt);
+                toggleAt(ctx, "Авто-спринт", () -> c.autoSprint, () -> c.autoSprint = !c.autoSprint, cx, ty + 22, a, dt);
+                toggleAt(ctx, "Інструмент", () -> c.toolWarning, () -> c.toolWarning = !c.toolWarning, cx + 116, ty + 22, a, dt);
+                toggleAt(ctx, "Елітри", () -> c.elytraWarning, () -> c.elytraWarning = !c.elytraWarning, cx, ty + 44, a, dt);
+                toggleAt(ctx, "Інв. повний", () -> c.fullWarning, () -> c.fullWarning = !c.fullWarning, cx + 116, ty + 44, a, dt);
+                toggleAt(ctx, "Голод", () -> c.hungerWarning, () -> c.hungerWarning = !c.hungerWarning, cx, ty + 66, a, dt);
+                toggleAt(ctx, "Перерва", () -> c.breakReminder, () -> c.breakReminder = !c.breakReminder, cx + 116, ty + 66, a, dt);
+            }
+            default -> {
+                int i = 0;
+                toggle(ctx, i++, "Біом", () -> c.infoBiome, () -> c.infoBiome = !c.infoBiome, cx, a, dt);
+                toggle(ctx, i++, "Світло", () -> c.infoLight, () -> c.infoLight = !c.infoLight, cx, a, dt);
+                toggle(ctx, i++, "Чанк", () -> c.infoChunk, () -> c.infoChunk = !c.infoChunk, cx, a, dt);
+                toggle(ctx, i++, "День і час", () -> c.infoDay, () -> c.infoDay = !c.infoDay, cx, a, dt);
+                toggle(ctx, i++, "Незер XZ", () -> c.infoNether, () -> c.infoNether = !c.infoNether, cx, a, dt);
+                toggle(ctx, i++, "Насичення", () -> c.infoSaturation, () -> c.infoSaturation = !c.infoSaturation, cx, a, dt);
+                toggle(ctx, i++, "Вільні слоти", () -> c.infoSlots, () -> c.infoSlots = !c.infoSlots, cx, a, dt);
+                toggle(ctx, i++, "К-сть в руці", () -> c.infoHeld, () -> c.infoHeld = !c.infoHeld, cx, a, dt);
+                toggle(ctx, i++, "Блок", () -> c.infoBlock, () -> c.infoBlock = !c.infoBlock, cx, a, dt);
+                toggle(ctx, i++, "Час у грі", () -> c.infoSession, () -> c.infoSession = !c.infoSession, cx, a, dt);
+                toggle(ctx, i++, "Відстань", () -> c.infoDistance, () -> c.infoDistance = !c.infoDistance, cx, a, dt);
+                toggle(ctx, i++, "Смерті", () -> c.infoDeaths, () -> c.infoDeaths = !c.infoDeaths, cx, a, dt);
+                toggle(ctx, i++, "Пам'ять", () -> c.infoMemory, () -> c.infoMemory = !c.infoMemory, cx, a, dt);
+                text(ctx, "K: секундомір  J: копіювати XYZ", cx, y + 188, Theme.MUTED, a);
+                text(ctx, "O: сховати HUD", cx, y + 200, Theme.MUTED, a);
             }
         }
 
