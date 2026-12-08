@@ -1,4 +1,7 @@
 {
   "key.azurevisuals.menu": "Azure Visuals menu",
-  "key.category.azurevisuals.main": "Azure Visuals"
+  "key.azurevisuals.waypoint": "Add waypoint here",
+  "key.azurevisuals.friend": "Add or remove friend",
+  "key.category.azurevisuals.main": "Azure Visuals",
+  "key.azurevisuals.zoom": "Zoom (hold)"
 }

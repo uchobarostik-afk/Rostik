@@ -1,61 +1,454 @@
 package dev.azure.visuals;
 
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.input.KeyInput;
+import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.Text;
+import org.lwjgl.glfw.GLFW;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.function.BooleanSupplier;
 
 public class MenuScreen extends Screen {
-    private int index;
+    private static final String[] TABS = {"HUD", "Візуали", "Мітки", "Друзі", "Бінди", "Стиль", "Профілі"};
+    private static final int W = 316, H = 240, SIDE = 70, PER_PAGE = 5;
+    private static int tab = 0;
+    private static final int SLIDER_OFFSET = 14, SLIDER_WIDTH = 180;
+
+    private final int[] sliderY = new int[3];
+    private int draggingSlider = -1;
+
+    private record Zone(int x, int y, int w, int h, Runnable action) {
+    }
+
+    private final List<Zone> zones = new ArrayList<>();
+    private final List<TextFieldWidget> fields = new ArrayList<>();
+    private final Map<String, Float> knobs = new HashMap<>();
+
+    private float open = 0f;
+    private float slide = 0f;
+    private boolean closing = false;
+    private long last = System.nanoTime();
+    private int scroll = 0;
+    private boolean waitingKey = false;
+    private String pendingCommand = "";
 
     public MenuScreen() {
         super(Text.literal("Azure Visuals"));
     }
 
+    private int left() {
+        return (width - W) / 2;
+    }
+
+    private int top() {
+        return (height - H) / 2;
+    }
+
     @Override
     protected void init() {
-        index = 0;
-        Config c = AzureVisuals.config;
-        toggle("Watermark", () -> c.watermark, () -> c.watermark = !c.watermark);
-        toggle("FPS / XYZ", () -> c.info, () -> c.info = !c.info);
-        toggle("Броня", () -> c.armor, () -> c.armor = !c.armor);
-        toggle("Ефекти зілль", () -> c.effects, () -> c.effects = !c.effects);
-        toggle("Target HUD", () -> c.targetHud, () -> c.targetHud = !c.targetHud);
-        toggle("Частинки удару", () -> c.hitParticles, () -> c.hitParticles = !c.hitParticles);
-        toggle("Слід", () -> c.trail, () -> c.trail = !c.trail);
-        toggle("Коло стрибка", () -> c.jumpCircle, () -> c.jumpCircle = !c.jumpCircle);
-        toggle("China hat", () -> c.chinaHat, () -> c.chinaHat = !c.chinaHat);
-        toggle("Приціл", () -> c.crosshair, () -> c.crosshair = !c.crosshair);
+        fields.clear();
+        int x = left() + SIDE + 8;
+        int y = top() + 30;
+        if (tab == 2) {
+            field(x, y, 90, "Назва", 24);
+            field(x + 94, y, 94, "x y z (або пусто)", 40);
+        } else if (tab == 3) {
+            field(x, y, 188, "Нік друга", 16);
+        } else if (tab == 4) {
+            field(x, y, 188, "/команда", 200);
+        }
     }
 
-    private void toggle(String name, BooleanSupplier get, Runnable flip) {
-        int x = width / 2 - 155 + (index % 2) * 160;
-        int y = height / 2 - 55 + (index / 2) * 24;
-        index++;
-        addDrawableChild(ButtonWidget.builder(label(name, get), button -> {
-            flip.run();
-            button.setMessage(label(name, get));
-        }).dimensions(x, y, 150, 20).build());
+    private void field(int x, int y, int w, String hint, int max) {
+        TextFieldWidget f = new TextFieldWidget(textRenderer, x, y, w, 18, Text.literal(hint));
+        f.setMaxLength(max);
+        f.setPlaceholder(Text.literal("§8" + hint));
+        f.visible = false;
+        fields.add(f);
+        addDrawableChild(f);
     }
 
-    private static Text label(String name, BooleanSupplier get) {
-        return Text.literal(name + (get.getAsBoolean() ? ": §bON" : ": §7OFF"));
+    @Override
+    public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
     }
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        ctx.fill(width / 2 - 165, height / 2 - 80, width / 2 + 165, height / 2 + 70, Hud.BG);
-        ctx.fill(width / 2 - 165, height / 2 - 80, width / 2 + 165, height / 2 - 78, Hud.ACCENT);
-        ctx.drawCenteredTextWithShadow(textRenderer, title, width / 2, height / 2 - 70, Hud.ACCENT);
+        long now = System.nanoTime();
+        float dt = Math.min(0.05f, (now - last) / 1_000_000_000f);
+        last = now;
+        open = closing ? Math.max(0f, open - dt * 5f) : Math.min(1f, open + dt * 4f);
+        slide = Math.min(1f, slide + dt * 5f);
+        if (closing && open <= 0f) {
+            AzureVisuals.config.save();
+            client.setScreen(null);
+            return;
+        }
+        float ease = 1f - (float) Math.pow(1f - open, 3);
+        float slideEase = 1f - (float) Math.pow(1f - slide, 3);
+        boolean ready = open >= 1f && !closing;
+        for (TextFieldWidget f : fields) f.visible = ready;
+
+        ctx.fill(0, 0, width, height, Theme.fade(0x90000000, ease));
+        zones.clear();
+
+        float scale = 0.85f + 0.15f * ease;
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().translate(width / 2f, height / 2f + (1f - ease) * 20f);
+        ctx.getMatrices().scale(scale, scale);
+        ctx.getMatrices().translate(-width / 2f, -height / 2f);
+
+        int x = left();
+        int y = top();
+        Theme.shadow(ctx, x, y, W, H, ease);
+        Theme.round(ctx, x, y, W, H, 8, Theme.fade(0xF50D1117, ease));
+        Theme.round(ctx, x + 3, y + 3, SIDE - 3, H - 6, 6, Theme.fade(Theme.CARD, ease));
+        ctx.fillGradient(x + SIDE, y + 3, x + W - 6, y + 28, Theme.fade(Theme.accent(), 0.22f * ease), 0);
+        text(ctx, "§lAzure", x + 10, y + 10, Theme.accent(), ease);
+
+        for (int i = 0; i < TABS.length; i++) {
+            int ty = y + 30 + i * 22;
+            int index = i;
+            boolean hover = inside(mouseX, mouseY, x + 4, ty, SIDE - 8, 18);
+            float glow = animate("tab" + i, i == tab ? 1f : hover ? 0.4f : 0f, dt);
+            if (glow > 0.02f) Theme.round(ctx, x + 6, ty, SIDE - 9, 18, 4, Theme.fade(Theme.accent(), 0.3f * glow * ease));
+            text(ctx, TABS[i], x + 10, ty + 5, i == tab ? Theme.TEXT : Theme.MUTED, ease);
+            zones.add(new Zone(x + 4, ty, SIDE - 8, 18, () -> switchTab(index)));
+        }
+
+        int cx = x + SIDE + 8 + (int) ((1f - slideEase) * 14);
+        int cy = y + 10;
+        float a = ease * Math.max(0.05f, slideEase);
+        text(ctx, TABS[tab], cx, cy, Theme.TEXT, a);
+
+        Config c = AzureVisuals.config;
+        switch (tab) {
+            case 0 -> {
+                int i = 0;
+                toggle(ctx, i++, "Watermark", () -> c.watermark, () -> c.watermark = !c.watermark, cx, a, dt);
+                toggle(ctx, i++, "FPS і пінг", () -> c.fps, () -> c.fps = !c.fps, cx, a, dt);
+                toggle(ctx, i++, "Координати", () -> c.coords, () -> c.coords = !c.coords, cx, a, dt);
+                toggle(ctx, i++, "Ефекти", () -> c.effects, () -> c.effects = !c.effects, cx, a, dt);
+                toggle(ctx, i++, "Броня", () -> c.armor, () -> c.armor = !c.armor, cx, a, dt);
+                toggle(ctx, i++, "Target HUD", () -> c.targetHud, () -> c.targetHud = !c.targetHud, cx, a, dt);
+                toggle(ctx, i++, "Клавіші", () -> c.keystrokes, () -> c.keystrokes = !c.keystrokes, cx, a, dt);
+                toggle(ctx, i++, "Годинник", () -> c.clock, () -> c.clock = !c.clock, cx, a, dt);
+                toggle(ctx, i++, "Швидкість", () -> c.speed, () -> c.speed = !c.speed, cx, a, dt);
+                toggle(ctx, i++, "Мало HP", () -> c.lowHpWarning, () -> c.lowHpWarning = !c.lowHpWarning, cx, a, dt);
+                toggle(ctx, i++, "Знос броні", () -> c.armorWarning, () -> c.armorWarning = !c.armorWarning, cx, a, dt);
+                toggle(ctx, i++, "Сповіщення", () -> c.notifications, () -> c.notifications = !c.notifications, cx, a, dt);
+                toggle(ctx, i++, "Предмети", () -> c.itemCounter, () -> c.itemCounter = !c.itemCounter, cx, a, dt);
+                toggle(ctx, i++, "CPS і комбо", () -> c.combat, () -> c.combat = !c.combat, cx, a, dt);
+                toggle(ctx, i++, "Анімації", () -> c.animations, () -> c.animations = !c.animations, cx, a, dt);
+                button(ctx, "Перемістити HUD", cx, y + H - 26, 226, mouseX, mouseY, a,
+                        () -> client.setScreen(new HudEditorScreen()));
+            }
+            case 1 -> {
+                int i = 0;
+                toggle(ctx, i++, "Удар", () -> c.hitParticles, () -> c.hitParticles = !c.hitParticles, cx, a, dt);
+                toggle(ctx, i++, "Слід", () -> c.trail, () -> c.trail = !c.trail, cx, a, dt);
+                toggle(ctx, i++, "Коло стрибка", () -> c.jumpCircle, () -> c.jumpCircle = !c.jumpCircle, cx, a, dt);
+                toggle(ctx, i++, "China hat", () -> c.chinaHat, () -> c.chinaHat = !c.chinaHat, cx, a, dt);
+                toggle(ctx, i++, "Свій приціл", () -> c.crosshair, () -> c.crosshair = !c.crosshair, cx, a, dt);
+                toggle(ctx, i++, "Зум (C)", () -> c.zoom, () -> c.zoom = !c.zoom, cx, a, dt);
+            }
+            case 2 -> waypointTab(ctx, cx, y, mouseX, mouseY, a, dt);
+            case 3 -> friendTab(ctx, cx, y, mouseX, mouseY, a, dt);
+            case 4 -> bindTab(ctx, cx, y, mouseX, mouseY, a, dt);
+            case 5 -> {
+                button(ctx, "Колір: " + Theme.NAMES[Math.floorMod(c.accent, Theme.NAMES.length)], cx, y + 30, 226,
+                        mouseX, mouseY, a, () -> c.accent = (c.accent + 1) % Theme.NAMES.length);
+                slider(ctx, 0, "R", c.red, cx, y + 53, a);
+                slider(ctx, 1, "G", c.green, cx, y + 67, a);
+                slider(ctx, 2, "B", c.blue, cx, y + 81, a);
+                String[] styles = {"Хрест", "Крапка", "Хрест із крапкою"};
+                button(ctx, "Приціл: " + styles[Math.floorMod(c.crosshairStyle, 3)], cx, y + 98, 226,
+                        mouseX, mouseY, a, () -> c.crosshairStyle = (c.crosshairStyle + 1) % 3);
+                button(ctx, "Звук удару: " + Extras.SOUNDS[Math.floorMod(c.hitSound, 4)], cx, y + 120, 226,
+                        mouseX, mouseY, a, () -> {
+                            c.hitSound = (c.hitSound + 1) % 4;
+                            Extras.playHitSound(client);
+                        });
+                button(ctx, "Перемістити HUD", cx, y + 142, 226, mouseX, mouseY, a,
+                        () -> client.setScreen(new HudEditorScreen()));
+                text(ctx, "B: мітка тут", cx, y + 172, Theme.MUTED, a);
+                text(ctx, "G: друг під прицілом", cx, y + 184, Theme.MUTED, a);
+                text(ctx, "C (тримати): зум", cx, y + 196, Theme.MUTED, a);
+                text(ctx, "Правий Shift: меню", cx, y + 208, Theme.MUTED, a);
+            }
+            default -> {
+                String[] presets = {"PvP", "Виживання", "Будівництво"};
+                text(ctx, "Готові набори", cx, y + 32, Theme.MUTED, a);
+                for (int i = 0; i < 3; i++) {
+                    int id = i;
+                    button(ctx, presets[i], cx, y + 44 + i * 22, 226, mouseX, mouseY, a, () -> {
+                        c.preset(id);
+                        Extras.notify("Увімкнено набір: " + presets[id]);
+                    });
+                }
+                text(ctx, "Мої профілі", cx, y + 118, Theme.MUTED, a);
+                for (int i = 1; i <= 3; i++) {
+                    String slot = String.valueOf(i);
+                    int by = y + 108 + i * 22;
+                    button(ctx, "Зберегти " + slot, cx, by, 110, mouseX, mouseY, a, () -> {
+                        c.saveProfile(slot);
+                        Extras.notify("Профіль " + slot + " збережено");
+                    });
+                    button(ctx, "Завантажити " + slot, cx + 116, by, 110, mouseX, mouseY, a,
+                            () -> Extras.notify(c.loadProfile(slot) ? "Профіль " + slot + " увімкнено" : "Профіль порожній"));
+                }
+            }
+        }
+
         super.render(ctx, mouseX, mouseY, delta);
+        ctx.getMatrices().popMatrix();
+    }
+
+    private void waypointTab(DrawContext ctx, int cx, int y, int mx, int my, float a, float dt) {
+        Config c = AzureVisuals.config;
+        button(ctx, "+", cx + 192, y + 30, 34, mx, my, a, this::addWaypoint);
+        List<Config.Waypoint> list = Waypoints.here(client);
+        clampScroll(list.size());
+        for (int i = scroll; i < Math.min(list.size(), scroll + PER_PAGE); i++) {
+            Config.Waypoint w = list.get(i);
+            row(ctx, w.name + " §7" + w.x + " " + w.y + " " + w.z, cx, y + 54 + (i - scroll) * 20, mx, my, a,
+                    () -> c.waypoints.remove(w));
+        }
+        if (list.isEmpty()) text(ctx, "Міток ще немає", cx, y + 58, Theme.MUTED, a);
+        int ty = y + H - 60;
+        toggleAt(ctx, "Список", () -> c.waypointHud, () -> c.waypointHud = !c.waypointHud, cx, ty, a, dt);
+        toggleAt(ctx, "Стовп", () -> c.waypointBeam, () -> c.waypointBeam = !c.waypointBeam, cx + 116, ty, a, dt);
+        toggleAt(ctx, "Мітка смерті", () -> c.deathPoint, () -> c.deathPoint = !c.deathPoint, cx, ty + 22, a, dt);
+    }
+
+    private void friendTab(DrawContext ctx, int cx, int y, int mx, int my, float a, float dt) {
+        Config c = AzureVisuals.config;
+        button(ctx, "+", cx + 192, y + 30, 34, mx, my, a, this::addFriend);
+        clampScroll(c.friends.size());
+        for (int i = scroll; i < Math.min(c.friends.size(), scroll + PER_PAGE); i++) {
+            String name = c.friends.get(i);
+            row(ctx, name, cx, y + 54 + (i - scroll) * 20, mx, my, a, () -> c.friends.remove(name));
+        }
+        if (c.friends.isEmpty()) text(ctx, "Список порожній", cx, y + 58, Theme.MUTED, a);
+        int ty = y + H - 38;
+        toggleAt(ctx, "Кільце", () -> c.friendRing, () -> c.friendRing = !c.friendRing, cx, ty, a, dt);
+        toggleAt(ctx, "Список", () -> c.friendHud, () -> c.friendHud = !c.friendHud, cx + 116, ty, a, dt);
+    }
+
+    private void bindTab(DrawContext ctx, int cx, int y, int mx, int my, float a, float dt) {
+        Config c = AzureVisuals.config;
+        button(ctx, waitingKey ? "Натисни клавішу (Esc: скасувати)" : "Призначити клавішу", cx, y + 52, 226,
+                mx, my, a, this::startBinding);
+        clampScroll(c.binds.size());
+        for (int i = scroll; i < Math.min(c.binds.size(), scroll + PER_PAGE); i++) {
+            Config.Bind b = c.binds.get(i);
+            String key = InputUtil.Type.KEYSYM.createFromCode(b.key).getLocalizedText().getString();
+            row(ctx, "[" + key + "] " + b.command, cx, y + 76 + (i - scroll) * 20, mx, my, a, () -> c.binds.remove(b));
+        }
+        toggleAt(ctx, "Бінди увімкнені", () -> c.bindsEnabled, () -> c.bindsEnabled = !c.bindsEnabled,
+                cx, y + H - 28, a, dt);
+    }
+
+    private float animate(String id, float goal, float dt) {
+        float v = knobs.getOrDefault(id, 0f);
+        v += (goal - v) * Math.min(1f, dt * 12f);
+        knobs.put(id, v);
+        return v;
+    }
+
+    private void slider(DrawContext ctx, int channel, String label, int value, int x, int y, float a) {
+        text(ctx, label, x, y + 1, Theme.MUTED, a);
+        int start = x + SLIDER_OFFSET;
+        Theme.round(ctx, start, y + 3, SLIDER_WIDTH, 4, 2, Theme.fade(0xFF3A4557, a));
+        int knob = start + value * SLIDER_WIDTH / 255;
+        Theme.round(ctx, knob - 3, y + 1, 7, 8, 3, Theme.fade(Theme.accent(), a));
+        text(ctx, String.valueOf(value), start + SLIDER_WIDTH + 8, y + 1, Theme.TEXT, a);
+        sliderY[channel] = y;
+    }
+
+    private boolean setSlider(double mx, int channel) {
+        int start = left() + SIDE + 8 + SLIDER_OFFSET;
+        int value = (int) Math.round((mx - start) * 255.0 / SLIDER_WIDTH);
+        value = Math.max(0, Math.min(255, value));
+        Config c = AzureVisuals.config;
+        if (channel == 0) c.red = value;
+        else if (channel == 1) c.green = value;
+        else c.blue = value;
+        c.accent = 5;
+        return true;
+    }
+
+    private void addWaypoint() {
+        if (client.player == null) return;
+        int px = client.player.getBlockX();
+        int py = client.player.getBlockY();
+        int pz = client.player.getBlockZ();
+        String coords = fields.get(1).getText().trim();
+        if (!coords.isEmpty()) {
+            String[] parts = coords.split("[ ,]+");
+            try {
+                if (parts.length != 3) return;
+                px = Integer.parseInt(parts[0]);
+                py = Integer.parseInt(parts[1]);
+                pz = Integer.parseInt(parts[2]);
+            } catch (NumberFormatException e) {
+                return;
+            }
+        }
+        Waypoints.add(client, fields.get(0).getText(), px, py, pz);
+        fields.get(0).setText("");
+        fields.get(1).setText("");
+    }
+
+    private void addFriend() {
+        String name = fields.get(0).getText().trim();
+        if (name.isEmpty() || AzureVisuals.config.isFriend(name)) return;
+        AzureVisuals.config.friends.add(name);
+        fields.get(0).setText("");
+    }
+
+    private void startBinding() {
+        String command = fields.get(0).getText().trim();
+        if (command.isEmpty()) return;
+        pendingCommand = command;
+        waitingKey = true;
+        setFocused(null);
+    }
+
+    private void switchTab(int index) {
+        if (tab == index) return;
+        tab = index;
+        scroll = 0;
+        slide = 0f;
+        waitingKey = false;
+        setFocused(null);
+        clearAndInit();
+    }
+
+    private void clampScroll(int size) {
+        scroll = Math.max(0, Math.min(scroll, size - PER_PAGE));
+    }
+
+    private void text(DrawContext ctx, String s, int x, int y, int color, float a) {
+        ctx.drawText(textRenderer, s, x, y, Theme.fade(color, Math.max(0.05f, a)), false);
+    }
+
+    private static boolean inside(double mx, double my, int x, int y, int w, int h) {
+        return mx >= x && mx < x + w && my >= y && my < y + h;
+    }
+
+    private void button(DrawContext ctx, String label, int x, int y, int w, int mx, int my, float a, Runnable action) {
+        boolean hover = inside(mx, my, x, y, w, 18);
+        float glow = animate("button" + x + ":" + y + ":" + w, hover ? 1f : 0f, 1f / 60f);
+        Theme.round(ctx, x, y, w, 18, 5, Theme.fade(Theme.CARD, a));
+        Theme.round(ctx, x, y, w, 18, 5, Theme.fade(Theme.accent(), 0.3f * glow * a));
+        text(ctx, label, x + (w - textRenderer.getWidth(label)) / 2, y + 5, Theme.TEXT, a);
+        zones.add(new Zone(x, y, w, 18, action));
+    }
+
+    private void row(DrawContext ctx, String label, int x, int y, int mx, int my, float a, Runnable delete) {
+        Theme.round(ctx, x, y, 226, 18, 5, Theme.fade(Theme.CARD, a));
+        text(ctx, textRenderer.trimToWidth(label, 200), x + 5, y + 5, Theme.TEXT, a);
+        boolean hover = inside(mx, my, x + 210, y, 16, 18);
+        text(ctx, "✕", x + 215, y + 5, hover ? 0xFFFF5555 : Theme.MUTED, a);
+        zones.add(new Zone(x + 210, y, 16, 18, delete));
+    }
+
+    private void toggle(DrawContext ctx, int index, String name, BooleanSupplier get, Runnable flip,
+                        int cx, float a, float dt) {
+        toggleAt(ctx, name, get, flip, cx + (index % 2) * 116, top() + 28 + (index / 2) * 22, a, dt);
+    }
+
+    private void toggleAt(DrawContext ctx, String name, BooleanSupplier get, Runnable flip,
+                          int x, int y, float a, float dt) {
+        float goal = get.getAsBoolean() ? 1f : 0f;
+        float k = knobs.getOrDefault(name + tab, goal);
+        k += (goal - k) * Math.min(1f, dt * 14f);
+        knobs.put(name + tab, k);
+
+        Theme.round(ctx, x, y, 110, 18, 5, Theme.fade(Theme.CARD, a));
+        text(ctx, textRenderer.trimToWidth(name, 80), x + 5, y + 5, Theme.TEXT, a);
+        int sx = x + 87;
+        Theme.round(ctx, sx, y + 5, 18, 8, 4, Theme.fade(get.getAsBoolean() ? Theme.accent() : 0xFF3A4557, a));
+        int kx = sx + 1 + Math.round(k * 10);
+        Theme.round(ctx, kx, y + 6, 6, 6, 3, Theme.fade(0xFFFFFFFF, a));
+        zones.add(new Zone(x, y, 110, 18, flip));
+    }
+
+    @Override
+    public boolean mouseClicked(Click click, boolean doubled) {
+        if (open < 1f || closing) return false;
+        if (click.button() == 0) {
+            if (tab == 5) {
+                int start = left() + SIDE + 8 + SLIDER_OFFSET;
+                for (int i = 0; i < 3; i++) {
+                    if (inside(click.x(), click.y(), start - 4, sliderY[i], SLIDER_WIDTH + 8, 11)) {
+                        draggingSlider = i;
+                        return setSlider(click.x(), i);
+                    }
+                }
+            }
+            for (Zone z : new ArrayList<>(zones)) {
+                if (inside(click.x(), click.y(), z.x(), z.y(), z.w(), z.h())) {
+                    z.action().run();
+                    return true;
+                }
+            }
+        }
+        return super.mouseClicked(click, doubled);
+    }
+
+    @Override
+    public boolean mouseDragged(Click click, double dx, double dy) {
+        if (draggingSlider >= 0) return setSlider(click.x(), draggingSlider);
+        return super.mouseDragged(click, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(Click click) {
+        draggingSlider = -1;
+        return super.mouseReleased(click);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+        scroll = Math.max(0, scroll - (int) Math.signum(vertical));
+        return true;
+    }
+
+    @Override
+    public boolean keyPressed(KeyInput input) {
+        if (waitingKey) {
+            int key = input.key();
+            if (key != GLFW.GLFW_KEY_ESCAPE && key != GLFW.GLFW_KEY_RIGHT_SHIFT && key > 0) {
+                AzureVisuals.config.binds.removeIf(b -> b.key == key);
+                Config.Bind bind = new Config.Bind();
+                bind.key = key;
+                bind.command = pendingCommand;
+                AzureVisuals.config.binds.add(bind);
+                fields.get(0).setText("");
+            }
+            waitingKey = false;
+            return true;
+        }
+        if (input.key() == GLFW.GLFW_KEY_RIGHT_SHIFT && !(getFocused() instanceof TextFieldWidget)) {
+            close();
+            return true;
+        }
+        return super.keyPressed(input);
     }
 
     @Override
     public void close() {
-        AzureVisuals.config.save();
-        super.close();
+        closing = true;
+        setFocused(null);
     }
 
     @Override

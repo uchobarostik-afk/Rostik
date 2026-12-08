@@ -1,24 +1,49 @@
 package dev.azure.visuals;
 
 import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 public class Config {
-    public boolean watermark = true;
-    public boolean info = true;
-    public boolean armor = true;
-    public boolean effects = true;
-    public boolean targetHud = true;
-    public boolean hitParticles = true;
-    public boolean trail = true;
-    public boolean jumpCircle = true;
-    public boolean chinaHat = true;
-    public boolean crosshair = true;
+    public boolean watermark = true, fps = true, coords = true, armor = true, effects = true;
+    public boolean targetHud = true, keystrokes = true, clock = true, speed = true;
+    public boolean hitParticles = true, trail = true, jumpCircle = true, chinaHat = true, crosshair = true;
+    public boolean waypointHud = true, waypointBeam = true, deathPoint = true;
+    public boolean friendHud = true, friendRing = true;
+    public boolean lowHpWarning = true, armorWarning = true, bindsEnabled = true;
 
-    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("azurevisuals.json");
+    public boolean notifications = true, itemCounter = true, combat = true, animations = true;
+    public boolean zoom = true;
+
+    public int accent = 0;
+    public int red = 56, green = 189, blue = 248;
+    public int hitSound = 0;
+    public Map<String, Map<String, Boolean>> profiles = new HashMap<>();
+    public int crosshairStyle = 0;
+
+    public List<Waypoint> waypoints = new ArrayList<>();
+    public List<String> friends = new ArrayList<>();
+    public List<Bind> binds = new ArrayList<>();
+    public Map<String, int[]> positions = new HashMap<>();
+
+    public static class Waypoint {
+        public String name, world, dimension;
+        public int x, y, z;
+    }
+
+    public static class Bind {
+        public int key;
+        public String command;
+    }
+
+    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("azurevisuals2.json");
 
     public static Config load() {
         try {
@@ -34,9 +59,67 @@ public class Config {
 
     public void save() {
         try {
-            Files.writeString(FILE, new Gson().toJson(this));
+            Files.writeString(FILE, new GsonBuilder().setPrettyPrinting().create().toJson(this));
         } catch (Exception e) {
             System.err.println("[AzureVisuals] config save failed: " + e);
         }
+    }
+
+    private Map<String, Boolean> toggles() {
+        Map<String, Boolean> map = new HashMap<>();
+        for (var field : Config.class.getFields()) {
+            if (field.getType() != boolean.class) continue;
+            try {
+                map.put(field.getName(), field.getBoolean(this));
+            } catch (IllegalAccessException ignored) {
+            }
+        }
+        return map;
+    }
+
+    private void apply(Map<String, Boolean> map) {
+        for (var field : Config.class.getFields()) {
+            Boolean value = map.get(field.getName());
+            if (field.getType() != boolean.class || value == null) continue;
+            try {
+                field.setBoolean(this, value);
+            } catch (IllegalAccessException ignored) {
+            }
+        }
+    }
+
+    public void saveProfile(String slot) {
+        profiles.put(slot, toggles());
+        save();
+    }
+
+    public boolean loadProfile(String slot) {
+        Map<String, Boolean> map = profiles.get(slot);
+        if (map == null) return false;
+        apply(map);
+        save();
+        return true;
+    }
+
+    public void preset(int id) {
+        apply(new Config().toggles());
+        if (id == 1) { // survival
+            keystrokes = false;
+            combat = false;
+            targetHud = false;
+            speed = false;
+        } else if (id == 2) { // building
+            targetHud = false;
+            combat = false;
+            itemCounter = false;
+            hitParticles = false;
+            trail = false;
+            jumpCircle = false;
+        }
+        save();
+    }
+
+    public boolean isFriend(String name) {
+        return friends.stream().anyMatch(f -> f.equalsIgnoreCase(name));
     }
 }

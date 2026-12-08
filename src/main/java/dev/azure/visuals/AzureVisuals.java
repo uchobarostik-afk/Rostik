@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.LivingEntity;
@@ -13,26 +14,44 @@ import net.minecraft.util.ActionResult;
 import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.HashSet;
+import java.util.Set;
+
 public class AzureVisuals implements ClientModInitializer {
     public static Config config;
+
+    private final Set<Integer> heldKeys = new HashSet<>();
+    private int commandCooldown;
 
     @Override
     public void onInitializeClient() {
         config = Config.load();
 
         KeyBinding.Category category = KeyBinding.Category.create(Identifier.of("azurevisuals", "main"));
-        KeyBinding menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.azurevisuals.menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, category));
+        KeyBinding menuKey = key("menu", GLFW.GLFW_KEY_RIGHT_SHIFT, category);
+        KeyBinding waypointKey = key("waypoint", GLFW.GLFW_KEY_B, category);
+        KeyBinding friendKey = key("friend", GLFW.GLFW_KEY_G, category);
+        KeyBinding zoomKey = key("zoom", GLFW.GLFW_KEY_C, category);
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (menuKey.wasPressed()) client.setScreen(new MenuScreen());
+            while (waypointKey.wasPressed()) {
+                if (client.player != null) {
+                    Waypoints.add(client, "", client.player.getBlockX(), client.player.getBlockY(), client.player.getBlockZ());
+                }
+            }
+            while (friendKey.wasPressed()) Waypoints.toggleFriend(client);
+            runBinds(client);
+            Extras.zooming = config.zoom && client.currentScreen == null && zoomKey.isPressed();
+            Extras.tick(client);
             Effects.tick(client);
             Hud.tick(client);
         });
 
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
-            if (world.isClient() && entity instanceof LivingEntity living) {
+            if (world.isClient() && entity instanceof LivingEntity living && !living.isInvisible()) {
                 Hud.setTarget(living);
+                Extras.hit();
                 if (config.hitParticles) Effects.hit(living);
             }
             return ActionResult.PASS;
@@ -45,5 +64,28 @@ public class AzureVisuals implements ClientModInitializer {
             if (config.crosshair) Hud.crosshair(context);
             else original.render(context, tickCounter);
         });
+    }
+
+    private static KeyBinding key(String name, int code, KeyBinding.Category category) {
+        return KeyBindingHelper.registerKeyBinding(
+                new KeyBinding("key.azurevisuals." + name, InputUtil.Type.KEYSYM, code, category));
+    }
+
+    private void runBinds(MinecraftClient mc) {
+        if (commandCooldown > 0) commandCooldown--;
+        if (mc.player == null) return;
+        for (Config.Bind bind : config.binds) {
+            boolean down = InputUtil.isKeyPressed(mc.getWindow(), bind.key);
+            if (!down) {
+                heldKeys.remove(bind.key);
+                continue;
+            }
+            // one press sends one command
+            if (!heldKeys.add(bind.key)) continue;
+            if (!config.bindsEnabled || mc.currentScreen != null || commandCooldown > 0) continue;
+            if (bind.command.startsWith("/")) mc.player.networkHandler.sendChatCommand(bind.command.substring(1));
+            else mc.player.networkHandler.sendChatMessage(bind.command);
+            commandCooldown = 20;
+        }
     }
 }

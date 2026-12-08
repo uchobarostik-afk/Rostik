@@ -1,0 +1,54 @@
+package dev.azure.visuals;
+
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.util.math.MathHelper;
+
+public final class Theme {
+    static final String[] NAMES = {"Блакитний", "Фіолетовий", "Рожевий", "Зелений", "Помаранчевий", "Свій (RGB)", "Веселка"};
+    private static final int[] COLORS = {0x38BDF8, 0xA78BFA, 0xF472B6, 0x4ADE80, 0xFB923C};
+    static final int BG = 0xC00D1117;
+    static final int CARD = 0xFF161B26;
+    static final int TEXT = 0xFFE6EDF3;
+    static final int MUTED = 0xFF8B98AD;
+
+    static int rgb() {
+        Config c = AzureVisuals.config;
+        int i = Math.floorMod(c.accent, NAMES.length);
+        if (i < COLORS.length) return COLORS[i];
+        if (i == 5) return (c.red & 255) << 16 | (c.green & 255) << 8 | (c.blue & 255);
+        float hue = (System.currentTimeMillis() % 6000L) / 6000f;
+        return MathHelper.hsvToRgb(hue, 0.65f, 1f) & 0xFFFFFF;
+    }
+
+    static int accent() {
+        return 0xFF000000 | rgb();
+    }
+
+    static int fade(int argb, float alpha) {
+        int a = (int) ((argb >>> 24) * Math.max(0f, Math.min(1f, alpha)));
+        return (a << 24) | (argb & 0xFFFFFF);
+    }
+
+    static float ease(float t) {
+        float u = 1f - Math.max(0f, Math.min(1f, t));
+        return 1f - u * u * u;
+    }
+
+    /** Rectangle with rounded corners. */
+    static void round(DrawContext ctx, int x, int y, int w, int h, int r, int color) {
+        r = Math.max(0, Math.min(r, Math.min(w, h) / 2));
+        for (int i = 0; i < r; i++) {
+            double dy = r - i - 0.5;
+            int inset = (int) Math.round(r - Math.sqrt(r * r - dy * dy));
+            ctx.fill(x + inset, y + i, x + w - inset, y + i + 1, color);
+            ctx.fill(x + inset, y + h - i - 1, x + w - inset, y + h - i, color);
+        }
+        ctx.fill(x, y + r, x + w, y + h - r, color);
+    }
+
+    static void shadow(DrawContext ctx, int x, int y, int w, int h, float alpha) {
+        for (int i = 5; i > 0; i--) {
+            round(ctx, x - i, y - i + 2, w + i * 2, h + i * 2, 8 + i, fade(0x18000000, alpha));
+        }
+    }
+}

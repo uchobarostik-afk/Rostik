@@ -7,16 +7,45 @@ import net.minecraft.client.network.PlayerListEntry;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 public final class Hud {
-    static final int BG = 0xC00D1117;
-    static final int ACCENT = 0xFF38BDF8;
-    static final int TEXT = 0xFFE6EDF3;
+    /** x, y, width, height of every element drawn last frame (used by the editor). */
+    static final Map<String, int[]> BOUNDS = new LinkedHashMap<>();
 
     private static LivingEntity target;
     private static int targetTicks;
     private static float shownHealth;
+    private static double speed;
+    private static final Map<String, Float> APPEAR = new HashMap<>();
+    private static final Set<String> SHOWN = new HashSet<>();
+    private static long lastFrame = System.nanoTime();
+    private static float frameTime;
+    private static float targetAnim;
+    private static String targetName = "";
+    private static float targetHp, targetMax = 20f;
+
+    /** Horizontal slide for an element that has just appeared. */
+    private static int slide(DrawContext ctx, String id, int x) {
+        SHOWN.add(id);
+        if (!AzureVisuals.config.animations) return 0;
+        float t = Math.min(1f, APPEAR.getOrDefault(id, 0f) + frameTime * 4f);
+        APPEAR.put(id, t);
+        int distance = (int) ((1f - Theme.ease(t)) * 60);
+        return x < ctx.getScaledWindowWidth() / 2 ? -distance : distance;
+    }
 
     static void setTarget(LivingEntity entity) {
         if (target != entity) shownHealth = entity.getHealth() / entity.getMaxHealth();
@@ -24,77 +53,204 @@ public final class Hud {
         targetTicks = 80;
     }
 
-    static void tick(MinecraftClient client) {
+    static void tick(MinecraftClient mc) {
+        if (mc.player != null) {
+            double dx = mc.player.getX() - mc.player.lastX;
+            double dz = mc.player.getZ() - mc.player.lastZ;
+            speed = Math.sqrt(dx * dx + dz * dz) * 20;
+        }
         if (target == null) return;
-        if (client.world == null || target.isRemoved() || --targetTicks <= 0) target = null;
+        if (mc.world == null || target.isRemoved() || target.isInvisible() || --targetTicks <= 0) target = null;
+    }
+
+    private static int[] place(DrawContext ctx, String id, int defX, int defY, int w, int h) {
+        int[] saved = AzureVisuals.config.positions.get(id);
+        int x = saved != null ? saved[0] : defX;
+        int y = saved != null ? saved[1] : defY;
+        x = Math.max(0, Math.min(x, ctx.getScaledWindowWidth() - w));
+        y = Math.max(0, Math.min(y, ctx.getScaledWindowHeight() - h));
+        int[] box = {x, y, w, h};
+        BOUNDS.put(id, box);
+        return box;
     }
 
     private static void panel(DrawContext ctx, int x, int y, int w, int h) {
-        ctx.fill(x, y, x + w, y + h, BG);
-        ctx.fill(x, y, x + 2, y + h, ACCENT);
+        Theme.round(ctx, x, y, w, h, 4, Theme.BG);
+        ctx.fill(x, y + 3, x + 2, y + h - 3, Theme.accent());
     }
 
-    private static void line(DrawContext ctx, TextRenderer font, String s, int x, int y) {
-        panel(ctx, x, y, font.getWidth(s) + 10, 13);
-        ctx.drawText(font, s, x + 6, y + 3, TEXT, true);
+    private static void list(DrawContext ctx, String id, int defX, int defY, List<String> lines) {
+        if (lines.isEmpty()) return;
+        TextRenderer font = MinecraftClient.getInstance().textRenderer;
+        int w = 0;
+        for (String s : lines) w = Math.max(w, font.getWidth(s));
+        int[] b = place(ctx, id, defX, defY, w + 12, lines.size() * 11 + 4);
+        int x = b[0] + slide(ctx, id, b[0]);
+        panel(ctx, x, b[1], b[2], b[3]);
+        int y = b[1] + 3;
+        for (String s : lines) {
+            ctx.drawText(font, s, x + 7, y, Theme.TEXT, true);
+            y += 11;
+        }
     }
 
     static void render(DrawContext ctx) {
         MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.player == null || mc.options.hudHidden || mc.getDebugHud().shouldShowDebugHud()) return;
+        BOUNDS.clear();
+        if (mc.player == null || mc.world == null || mc.options.hudHidden || mc.getDebugHud().shouldShowDebugHud()) return;
         Config c = AzureVisuals.config;
         TextRenderer font = mc.textRenderer;
-        int y = 6;
+        boolean editing = mc.currentScreen instanceof HudEditorScreen;
+        int sw = ctx.getScaledWindowWidth();
+        int sh = ctx.getScaledWindowHeight();
+        long now = System.nanoTime();
+        frameTime = Math.min(0.05f, (now - lastFrame) / 1_000_000_000f);
+        lastFrame = now;
+        APPEAR.keySet().retainAll(SHOWN);
+        SHOWN.clear();
 
-        if (c.watermark) {
-            line(ctx, font, "Azure Visuals | " + mc.player.getName().getString(), 6, y);
-            y += 16;
-        }
-        if (c.info) {
+        if (c.watermark) list(ctx, "watermark", 6, 6, List.of("Azure Visuals | " + mc.player.getName().getString()));
+        if (c.fps) {
             PlayerListEntry entry = mc.getNetworkHandler() == null ? null
                     : mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid());
             int ping = entry == null ? 0 : entry.getLatency();
-            line(ctx, font, "FPS " + mc.getCurrentFps() + " | Ping " + ping + " ms", 6, y);
-            y += 16;
-            line(ctx, font, String.format("XYZ %d %d %d", mc.player.getBlockX(), mc.player.getBlockY(), mc.player.getBlockZ()), 6, y);
-            y += 16;
+            list(ctx, "fps", 6, 24, List.of("FPS " + mc.getCurrentFps() + " | Ping " + ping + " ms"));
         }
+        if (c.coords) {
+            String[] dirs = {"Пд", "Зх", "Пн", "Сх"};
+            int dir = Math.floorMod(Math.round(mc.player.getYaw() / 90f), 4);
+            list(ctx, "coords", 6, 42, List.of("XYZ " + mc.player.getBlockX() + " " + mc.player.getBlockY()
+                    + " " + mc.player.getBlockZ() + " [" + dirs[dir] + "]"));
+        }
+        List<String> misc = new ArrayList<>();
+        if (c.clock) misc.add("Час " + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
+        if (c.speed) misc.add(String.format("Швидкість %.1f б/с", speed));
+        list(ctx, "misc", 6, 60, misc);
+
         if (c.effects) {
+            List<String> lines = new ArrayList<>();
             for (StatusEffectInstance e : mc.player.getStatusEffects()) {
                 int sec = e.getDuration() / 20;
                 String time = e.isInfinite() ? "∞" : String.format("%d:%02d", sec / 60, sec % 60);
-                line(ctx, font, e.getEffectType().value().getName().getString()
-                        + " " + (e.getAmplifier() + 1) + "  " + time, 6, y);
-                y += 15;
+                lines.add(e.getEffectType().value().getName().getString() + " " + (e.getAmplifier() + 1) + "  " + time);
             }
+            if (lines.isEmpty() && editing) lines.add("Ефекти зілль");
+            list(ctx, "effects", 6, 90, lines);
+        }
+        if (c.waypointHud) {
+            List<String> lines = new ArrayList<>();
+            String[] arrows = {"↑", "→", "↓", "←"};
+            for (Config.Waypoint w : Waypoints.here(mc)) {
+                double dx = w.x + 0.5 - mc.player.getX();
+                double dz = w.z + 0.5 - mc.player.getZ();
+                double angle = Math.toDegrees(Math.atan2(-dx, dz)) - mc.player.getYaw();
+                int arrow = Math.floorMod((int) Math.round(angle / 90.0), 4);
+                lines.add(arrows[arrow] + " " + w.name + "  " + (int) Math.sqrt(dx * dx + dz * dz) + " м");
+                if (lines.size() == 6) break;
+            }
+            if (lines.isEmpty() && editing) lines.add("Мітки");
+            list(ctx, "waypoints", sw - 130, 6, lines);
+        }
+        if (c.friendHud) {
+            List<String> lines = new ArrayList<>();
+            for (PlayerEntity other : mc.world.getPlayers()) {
+                if (other == mc.player || other.isInvisible() || !c.isFriend(other.getName().getString())
+                        || !mc.player.canSee(other)) continue;
+                lines.add("§a● §r" + other.getName().getString() + "  " + (int) other.getHealth() + " HP");
+            }
+            if (lines.isEmpty() && editing) lines.add("Друзі поруч");
+            list(ctx, "friends", sw - 130, 90, lines);
+        }
+        if (c.keystrokes) {
+            int[] b = place(ctx, "keys", 6, sh - 90, 62, 62);
+            keyBox(ctx, font, "W", b[0] + 21, b[1], 20, mc.options.forwardKey.isPressed());
+            keyBox(ctx, font, "A", b[0], b[1] + 21, 20, mc.options.leftKey.isPressed());
+            keyBox(ctx, font, "S", b[0] + 21, b[1] + 21, 20, mc.options.backKey.isPressed());
+            keyBox(ctx, font, "D", b[0] + 42, b[1] + 21, 20, mc.options.rightKey.isPressed());
+            keyBox(ctx, font, "___", b[0], b[1] + 42, 62, mc.options.jumpKey.isPressed());
         }
         if (c.armor) {
             EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
-            int x = ctx.getScaledWindowWidth() / 2 + 96;
-            int ay = ctx.getScaledWindowHeight() - 30;
+            int[] b = place(ctx, "armor", sw / 2 + 96, sh - 30, 88, 28);
+            int x = b[0];
             for (EquipmentSlot slot : slots) {
                 ItemStack stack = mc.player.getEquippedStack(slot);
-                if (stack.isEmpty()) continue;
-                ctx.fill(x, ay, x + 20, ay + 28, BG);
-                ctx.drawItem(stack, x + 2, ay + 2);
+                if (stack.isEmpty() && !editing) continue;
+                ctx.fill(x, b[1], x + 20, b[1] + 28, Theme.BG);
+                ctx.drawItem(stack, x + 2, b[1] + 2);
                 if (stack.isDamageable()) {
                     int pct = 100 * (stack.getMaxDamage() - stack.getDamage()) / stack.getMaxDamage();
-                    ctx.drawCenteredTextWithShadow(font, pct + "%", x + 10, ay + 19, TEXT);
+                    int color = c.armorWarning && pct <= 15 ? 0xFFFF5555 : Theme.TEXT;
+                    ctx.drawCenteredTextWithShadow(font, pct + "%", x + 10, b[1] + 19, color);
                 }
                 x += 22;
             }
         }
-        if (c.targetHud && target != null) {
-            int x = ctx.getScaledWindowWidth() / 2 + 20;
-            int ty = ctx.getScaledWindowHeight() / 2 + 20;
-            float health = Math.max(0f, Math.min(1f, target.getHealth() / target.getMaxHealth()));
-            shownHealth += (health - shownHealth) * 0.15f;
-            panel(ctx, x, ty, 140, 36);
-            ctx.drawText(font, font.trimToWidth(target.getName().getString(), 128), x + 8, ty + 6, TEXT, true);
-            ctx.drawText(font, String.format("HP %.1f", target.getHealth()), x + 8, ty + 17, ACCENT, true);
-            ctx.fill(x + 8, ty + 28, x + 132, ty + 32, 0xFF273244);
-            ctx.fill(x + 8, ty + 28, x + 8 + (int) (124 * shownHealth), ty + 32, ACCENT);
+        if (c.combat) list(ctx, "combat", 6, 122, List.of(Extras.combatLine(mc)));
+        if (c.itemCounter) {
+            items:
+            {
+                ItemStack[] icons = {new ItemStack(Items.TOTEM_OF_UNDYING), new ItemStack(Items.GOLDEN_APPLE),
+                        new ItemStack(Items.ENCHANTED_GOLDEN_APPLE), new ItemStack(Items.SPLASH_POTION),
+                        new ItemStack(Items.POTION)};
+                int[] counts = new int[icons.length];
+                int total = 0;
+                for (int i = 0; i < mc.player.getInventory().size(); i++) {
+                    ItemStack stack = mc.player.getInventory().getStack(i);
+                    for (int k = 0; k < icons.length; k++) {
+                        if (stack.isOf(icons[k].getItem())) {
+                            counts[k] += stack.getCount();
+                            total += stack.getCount();
+                        }
+                    }
+                }
+                if (total == 0 && !editing) break items;
+                int[] box = place(ctx, "items", sw / 2 - 190, sh - 30, 90, 28);
+                int x = box[0];
+                for (int k = 0; k < icons.length; k++) {
+                    if (counts[k] == 0 && !editing) continue;
+                    Theme.round(ctx, x, box[1], 18, 28, 3, Theme.BG);
+                    ctx.drawItem(icons[k], x + 1, box[1] + 2);
+                    ctx.drawCenteredTextWithShadow(font, String.valueOf(counts[k]), x + 9, box[1] + 19, Theme.TEXT);
+                    x += 18;
+                }
+            }
         }
+        if (c.targetHud) {
+            boolean visible = target != null || editing;
+            if (target != null) {
+                targetName = target.getName().getString();
+                targetHp = target.getHealth();
+                targetMax = target.getMaxHealth();
+            } else if (editing) {
+                targetName = "Target HUD";
+                targetHp = targetMax = 20f;
+            }
+            float goal = visible ? 1f : 0f;
+            targetAnim = c.animations ? targetAnim + (goal - targetAnim) * Math.min(1f, frameTime * 12f) : goal;
+            if (targetAnim > 0.05f) {
+                int[] b = place(ctx, "target", sw / 2 + 20, sh / 2 + 20, 140, 36);
+                float health = Math.max(0f, Math.min(1f, targetHp / targetMax));
+                shownHealth += (health - shownHealth) * Math.min(1f, frameTime * 8f);
+                float a = targetAnim;
+                int x = b[0];
+                int y = b[1] + (int) ((1f - a) * 12);
+                Theme.round(ctx, x, y, 140, 36, 5, Theme.fade(Theme.BG, a));
+                ctx.drawText(font, font.trimToWidth(targetName, 128), x + 8, y + 6, Theme.fade(Theme.TEXT, a), true);
+                ctx.drawText(font, String.format("HP %.1f", targetHp), x + 8, y + 17, Theme.fade(Theme.accent(), a), true);
+                ctx.fill(x + 8, y + 28, x + 132, y + 32, Theme.fade(0xFF273244, a));
+                ctx.fill(x + 8, y + 28, x + 8 + (int) (124 * shownHealth), y + 32, Theme.fade(Theme.accent(), a));
+            }
+        }
+        Extras.renderNotes(ctx);
+        if (c.lowHpWarning && mc.player.getHealth() > 0 && mc.player.getHealth() <= 6) {
+            ctx.drawCenteredTextWithShadow(font, "Мало здоров'я!", sw / 2, sh / 2 - 30, 0xFFFF5555);
+        }
+    }
+
+    private static void keyBox(DrawContext ctx, TextRenderer font, String label, int x, int y, int w, boolean down) {
+        ctx.fill(x, y, x + w, y + 20, down ? Theme.accent() : Theme.BG);
+        ctx.drawCenteredTextWithShadow(font, label, x + w / 2, y + 6, Theme.TEXT);
     }
 
     static void crosshair(DrawContext ctx) {
@@ -102,9 +258,17 @@ public final class Hud {
         if (!mc.options.getPerspective().isFirstPerson()) return;
         int x = ctx.getScaledWindowWidth() / 2;
         int y = ctx.getScaledWindowHeight() / 2;
-        ctx.fill(x - 6, y, x - 2, y + 1, ACCENT);
-        ctx.fill(x + 3, y, x + 7, y + 1, ACCENT);
-        ctx.fill(x, y - 6, x + 1, y - 2, ACCENT);
-        ctx.fill(x, y + 3, x + 1, y + 7, ACCENT);
+        int color = Theme.accent();
+        int style = AzureVisuals.config.crosshairStyle;
+        if (style == 1) {
+            ctx.fill(x - 1, y - 1, x + 2, y + 2, color);
+            return;
+        }
+        int gap = style == 2 ? 0 : 2;
+        ctx.fill(x - gap - 4, y, x - gap, y + 1, color);
+        ctx.fill(x + gap + 1, y, x + gap + 5, y + 1, color);
+        ctx.fill(x, y - gap - 4, x + 1, y - gap, color);
+        ctx.fill(x, y + gap + 1, x + 1, y + gap + 5, color);
+        if (style == 2) ctx.fill(x, y, x + 1, y + 1, color);
     }
 }
