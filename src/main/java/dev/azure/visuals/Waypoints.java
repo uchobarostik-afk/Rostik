@@ -37,9 +37,23 @@ public final class Waypoints {
         p.x = x;
         p.y = y;
         p.z = z;
+        pin(p);
         AzureVisuals.config.waypoints.add(p);
         AzureVisuals.config.save();
         message(mc, "Мітку додано: " + p.name + " (" + x + " " + y + " " + z + ")");
+    }
+
+    /** Only one waypoint is the navigation target at a time. */
+    static void pin(Config.Waypoint target) {
+        for (Config.Waypoint w : AzureVisuals.config.waypoints) w.pinned = false;
+        target.pinned = true;
+    }
+
+    static Config.Waypoint pinned(MinecraftClient mc) {
+        for (Config.Waypoint w : here(mc)) {
+            if (w.pinned) return w;
+        }
+        return null;
     }
 
     static void toggleFriend(MinecraftClient mc) {

@@ -19,7 +19,7 @@ public final class Effects {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc.world == null) return;
         DustParticleEffect d = dust(Theme.rgb(), 0.8f);
-        for (int i = 0; i < 25; i++) {
+        for (int i = 0; i < (AzureVisuals.config.economy ? 6 : 14); i++) {
             mc.world.addParticleClient(d,
                     e.getX() + (Math.random() - 0.5) * 1.2,
                     e.getY() + Math.random() * e.getHeight(),
@@ -42,7 +42,7 @@ public final class Effects {
         wasDead = dead;
 
         boolean onGround = p.isOnGround();
-        if (c.jumpCircle && wasOnGround && !onGround && p.getVelocity().y > 0) {
+        if (!c.economy && c.jumpCircle && wasOnGround && !onGround && p.getVelocity().y > 0) {
             ring(mc, p.getX(), p.getY() + 0.05, p.getZ(), 0.9, 36, dust(Theme.rgb(), 0.8f));
         }
         wasOnGround = onGround;
@@ -50,13 +50,13 @@ public final class Effects {
         boolean thirdPerson = !mc.options.getPerspective().isFirstPerson();
         double dx = p.getX() - p.lastX;
         double dz = p.getZ() - p.lastZ;
-        if (c.trail && thirdPerson && dx * dx + dz * dz > 0.001) {
+        if (!c.economy && c.trail && age % 2 == 0 && thirdPerson && dx * dx + dz * dz > 0.001) {
             mc.world.addParticleClient(dust(Theme.rgb(), 0.8f), p.getX(), p.getY() + 0.1, p.getZ(), 0, 0, 0);
         }
-        if (c.chinaHat && thirdPerson && !p.isInvisible() && age % 3 == 0) {
+        if (!c.economy && c.chinaHat && thirdPerson && !p.isInvisible() && age % 4 == 0) {
             double top = p.getY() + p.getHeight() + 0.05;
             for (int level = 0; level < 4; level++) {
-                ring(mc, p.getX(), top + (3 - level) * 0.09, p.getZ(), 0.12 + level * 0.15, 8 + level * 6, dust(Theme.rgb(), 0.4f));
+                ring(mc, p.getX(), top + (3 - level) * 0.09, p.getZ(), 0.12 + level * 0.15, 6 + level * 4, dust(Theme.rgb(), 0.4f));
             }
         }
         // only friends that are already visible on screen get a ring
@@ -70,8 +70,8 @@ public final class Effects {
             for (Config.Waypoint w : Waypoints.here(mc)) {
                 double wx = w.x + 0.5 - p.getX();
                 double wz = w.z + 0.5 - p.getZ();
-                if (wx * wx + wz * wz > 64 * 64) continue;
-                for (double h = 0; h < 8; h += 0.4) {
+                if (!w.pinned || wx * wx + wz * wz > 64 * 64) continue;
+                for (double h = 0; h < 8; h += 0.8) {
                     mc.world.addParticleClient(dust(Theme.rgb(), 1.0f), w.x + 0.5, w.y + h, w.z + 0.5, 0, 0, 0);
                 }
             }

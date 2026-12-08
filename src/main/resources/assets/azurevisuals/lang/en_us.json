@@ -3,5 +3,6 @@
   "key.azurevisuals.waypoint": "Add waypoint here",
   "key.azurevisuals.friend": "Add or remove friend",
   "key.category.azurevisuals.main": "Azure Visuals",
-  "key.azurevisuals.zoom": "Zoom (hold)"
+  "key.azurevisuals.zoom": "Zoom (hold)",
+  "key.azurevisuals.accept": "Accept shared waypoint"
 }

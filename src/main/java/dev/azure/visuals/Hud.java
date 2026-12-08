@@ -29,6 +29,34 @@ public final class Hud {
     private static int targetTicks;
     private static float shownHealth;
     private static double speed;
+    private static final ItemStack[] ICONS = {new ItemStack(Items.TOTEM_OF_UNDYING), new ItemStack(Items.GOLDEN_APPLE),
+            new ItemStack(Items.ENCHANTED_GOLDEN_APPLE), new ItemStack(Items.SPLASH_POTION), new ItemStack(Items.POTION)};
+    private static final int[] COUNTS = new int[5];
+    private static final List<String> FRIENDS = new ArrayList<>();
+    private static int ticks;
+
+    /** Heavier lookups run twice a second instead of every frame. */
+    private static void refresh(MinecraftClient mc) {
+        Config c = AzureVisuals.config;
+        FRIENDS.clear();
+        java.util.Arrays.fill(COUNTS, 0);
+        if (mc.player == null || mc.world == null) return;
+        if (c.itemCounter) {
+            for (int i = 0; i < mc.player.getInventory().size(); i++) {
+                ItemStack stack = mc.player.getInventory().getStack(i);
+                for (int k = 0; k < ICONS.length; k++) {
+                    if (stack.isOf(ICONS[k].getItem())) COUNTS[k] += stack.getCount();
+                }
+            }
+        }
+        if (c.friendHud) {
+            for (PlayerEntity other : mc.world.getPlayers()) {
+                if (other == mc.player || other.isInvisible() || !c.isFriend(other.getName().getString())
+                        || !mc.player.canSee(other)) continue;
+                FRIENDS.add("§a● §r" + other.getName().getString() + "  " + (int) other.getHealth() + " HP");
+            }
+        }
+    }
     private static final Map<String, Float> APPEAR = new HashMap<>();
     private static final Set<String> SHOWN = new HashSet<>();
     private static long lastFrame = System.nanoTime();
@@ -54,6 +82,7 @@ public final class Hud {
     }
 
     static void tick(MinecraftClient mc) {
+        if (++ticks % 10 == 0) refresh(mc);
         if (mc.player != null) {
             double dx = mc.player.getX() - mc.player.lastX;
             double dz = mc.player.getZ() - mc.player.lastZ;
@@ -97,7 +126,7 @@ public final class Hud {
     static void render(DrawContext ctx) {
         MinecraftClient mc = MinecraftClient.getInstance();
         BOUNDS.clear();
-        if (mc.player == null || mc.world == null || mc.options.hudHidden || mc.getDebugHud().shouldShowDebugHud()) return;
+        if (mc.player == null || mc.world == null || mc.options.hudHidden) return;
         Config c = AzureVisuals.config;
         TextRenderer font = mc.textRenderer;
         boolean editing = mc.currentScreen instanceof HudEditorScreen;
@@ -149,18 +178,19 @@ public final class Hud {
                 if (lines.size() == 6) break;
             }
             if (lines.isEmpty() && editing) lines.add("Мітки");
-            list(ctx, "waypoints", sw - 130, 6, lines);
+            list(ctx, "waypoints", sw - 130, 112, lines);
         }
         if (c.friendHud) {
-            List<String> lines = new ArrayList<>();
-            for (PlayerEntity other : mc.world.getPlayers()) {
-                if (other == mc.player || other.isInvisible() || !c.isFriend(other.getName().getString())
-                        || !mc.player.canSee(other)) continue;
-                lines.add("§a● §r" + other.getName().getString() + "  " + (int) other.getHealth() + " HP");
-            }
-            if (lines.isEmpty() && editing) lines.add("Друзі поруч");
-            list(ctx, "friends", sw - 130, 90, lines);
+            List<String> lines = FRIENDS.isEmpty() && editing ? List.of("Друзі поруч") : FRIENDS;
+            list(ctx, "friends", sw - 130, 190, lines);
         }
+        if (c.minimap) {
+            int[] box = place(ctx, "minimap", sw - Minimap.VIEW - 8, 8, Minimap.VIEW, Minimap.VIEW + 14);
+            Minimap.render(ctx, mc, box[0], box[1]);
+            ctx.drawCenteredTextWithShadow(font, mc.player.getBlockX() + " " + mc.player.getBlockY() + " "
+                    + mc.player.getBlockZ(), box[0] + Minimap.VIEW / 2, box[1] + Minimap.VIEW + 5, Theme.TEXT);
+        }
+        Navigation.render(ctx, mc);
         if (c.keystrokes) {
             int[] b = place(ctx, "keys", 6, sh - 90, 62, 62);
             keyBox(ctx, font, "W", b[0] + 21, b[1], 20, mc.options.forwardKey.isPressed());
@@ -175,7 +205,6 @@ public final class Hud {
             int x = b[0];
             for (EquipmentSlot slot : slots) {
                 ItemStack stack = mc.player.getEquippedStack(slot);
-                if (stack.isEmpty() && !editing) continue;
                 ctx.fill(x, b[1], x + 20, b[1] + 28, Theme.BG);
                 ctx.drawItem(stack, x + 2, b[1] + 2);
                 if (stack.isDamageable()) {
@@ -188,30 +217,16 @@ public final class Hud {
         }
         if (c.combat) list(ctx, "combat", 6, 122, List.of(Extras.combatLine(mc)));
         if (c.itemCounter) {
-            items:
-            {
-                ItemStack[] icons = {new ItemStack(Items.TOTEM_OF_UNDYING), new ItemStack(Items.GOLDEN_APPLE),
-                        new ItemStack(Items.ENCHANTED_GOLDEN_APPLE), new ItemStack(Items.SPLASH_POTION),
-                        new ItemStack(Items.POTION)};
-                int[] counts = new int[icons.length];
-                int total = 0;
-                for (int i = 0; i < mc.player.getInventory().size(); i++) {
-                    ItemStack stack = mc.player.getInventory().getStack(i);
-                    for (int k = 0; k < icons.length; k++) {
-                        if (stack.isOf(icons[k].getItem())) {
-                            counts[k] += stack.getCount();
-                            total += stack.getCount();
-                        }
-                    }
-                }
-                if (total == 0 && !editing) break items;
+            boolean any = false;
+            for (int count : COUNTS) any |= count > 0;
+            if (any || editing) {
                 int[] box = place(ctx, "items", sw / 2 - 190, sh - 30, 90, 28);
                 int x = box[0];
-                for (int k = 0; k < icons.length; k++) {
-                    if (counts[k] == 0 && !editing) continue;
+                for (int k = 0; k < ICONS.length; k++) {
+                    if (COUNTS[k] == 0 && !editing) continue;
                     Theme.round(ctx, x, box[1], 18, 28, 3, Theme.BG);
-                    ctx.drawItem(icons[k], x + 1, box[1] + 2);
-                    ctx.drawCenteredTextWithShadow(font, String.valueOf(counts[k]), x + 9, box[1] + 19, Theme.TEXT);
+                    ctx.drawItem(ICONS[k], x + 1, box[1] + 2);
+                    ctx.drawCenteredTextWithShadow(font, String.valueOf(COUNTS[k]), x + 9, box[1] + 19, Theme.TEXT);
                     x += 18;
                 }
             }

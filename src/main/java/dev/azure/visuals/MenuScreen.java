@@ -158,6 +158,7 @@ public class MenuScreen extends Screen {
                 toggle(ctx, i++, "China hat", () -> c.chinaHat, () -> c.chinaHat = !c.chinaHat, cx, a, dt);
                 toggle(ctx, i++, "Свій приціл", () -> c.crosshair, () -> c.crosshair = !c.crosshair, cx, a, dt);
                 toggle(ctx, i++, "Зум (C)", () -> c.zoom, () -> c.zoom = !c.zoom, cx, a, dt);
+                toggle(ctx, i++, "Економ FPS", () -> c.economy, () -> c.economy = !c.economy, cx, a, dt);
             }
             case 2 -> waypointTab(ctx, cx, y, mouseX, mouseY, a, dt);
             case 3 -> friendTab(ctx, cx, y, mouseX, mouseY, a, dt);
@@ -215,17 +216,38 @@ public class MenuScreen extends Screen {
         Config c = AzureVisuals.config;
         button(ctx, "+", cx + 192, y + 30, 34, mx, my, a, this::addWaypoint);
         List<Config.Waypoint> list = Waypoints.here(client);
-        clampScroll(list.size());
-        for (int i = scroll; i < Math.min(list.size(), scroll + PER_PAGE); i++) {
+        scroll = Math.max(0, Math.min(scroll, list.size() - 4));
+        for (int i = scroll; i < Math.min(list.size(), scroll + 4); i++) {
             Config.Waypoint w = list.get(i);
-            row(ctx, w.name + " §7" + w.x + " " + w.y + " " + w.z, cx, y + 54 + (i - scroll) * 20, mx, my, a,
-                    () -> c.waypoints.remove(w));
+            int ry = y + 54 + (i - scroll) * 20;
+            Theme.round(ctx, cx, ry, 226, 18, 5, Theme.fade(Theme.CARD, a));
+            text(ctx, textRenderer.trimToWidth(w.name + " §7" + w.x + " " + w.z, 138), cx + 5, ry + 5,
+                    w.pinned ? 0xFFFFD84A : Theme.TEXT, a);
+            link(ctx, "Йти", cx + 148, ry, mx, my, a, () -> {
+                if (w.pinned) w.pinned = false;
+                else Waypoints.pin(w);
+            });
+            link(ctx, "Дати", cx + 178, ry, mx, my, a, () -> Sharing.share(client, w));
+            link(ctx, "✕", cx + 212, ry, mx, my, a, () -> c.waypoints.remove(w));
         }
         if (list.isEmpty()) text(ctx, "Міток ще немає", cx, y + 58, Theme.MUTED, a);
-        int ty = y + H - 60;
-        toggleAt(ctx, "Список", () -> c.waypointHud, () -> c.waypointHud = !c.waypointHud, cx, ty, a, dt);
-        toggleAt(ctx, "Стовп", () -> c.waypointBeam, () -> c.waypointBeam = !c.waypointBeam, cx + 116, ty, a, dt);
-        toggleAt(ctx, "Мітка смерті", () -> c.deathPoint, () -> c.deathPoint = !c.deathPoint, cx, ty + 22, a, dt);
+        if (Sharing.pending != null) {
+            button(ctx, "Прийняти: " + Sharing.pending.name, cx, y + 138, 226, mx, my, a, Sharing::accept);
+        }
+        int ty = y + 162;
+        toggleAt(ctx, "Мінікарта", () -> c.minimap, () -> c.minimap = !c.minimap, cx, ty, a, dt);
+        toggleAt(ctx, "Стрілка", () -> c.navigation, () -> c.navigation = !c.navigation, cx + 116, ty, a, dt);
+        toggleAt(ctx, "Маркер", () -> c.screenMarker, () -> c.screenMarker = !c.screenMarker, cx, ty + 20, a, dt);
+        toggleAt(ctx, "Стовп", () -> c.waypointBeam, () -> c.waypointBeam = !c.waypointBeam, cx + 116, ty + 20, a, dt);
+        toggleAt(ctx, "Список", () -> c.waypointHud, () -> c.waypointHud = !c.waypointHud, cx, ty + 40, a, dt);
+        toggleAt(ctx, "Смерть", () -> c.deathPoint, () -> c.deathPoint = !c.deathPoint, cx + 116, ty + 40, a, dt);
+    }
+
+    private void link(DrawContext ctx, String label, int x, int y, int mx, int my, float a, Runnable action) {
+        int w = textRenderer.getWidth(label) + 6;
+        boolean hover = inside(mx, my, x, y, w, 18);
+        text(ctx, label, x + 3, y + 5, hover ? Theme.accent() : Theme.MUTED, a);
+        zones.add(new Zone(x, y, w, 18, action));
     }
 
     private void friendTab(DrawContext ctx, int cx, int y, int mx, int my, float a, float dt) {

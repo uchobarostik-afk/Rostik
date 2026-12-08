@@ -21,6 +21,7 @@ public class Config {
 
     public boolean notifications = true, itemCounter = true, combat = true, animations = true;
     public boolean zoom = true;
+    public boolean minimap = true, screenMarker = true, navigation = true, economy = false;
 
     public int accent = 0;
     public int red = 56, green = 189, blue = 248;
@@ -36,6 +37,7 @@ public class Config {
     public static class Waypoint {
         public String name, world, dimension;
         public int x, y, z;
+        public boolean pinned;
     }
 
     public static class Bind {

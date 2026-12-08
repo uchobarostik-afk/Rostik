@@ -3,6 +3,7 @@ package dev.azure.visuals;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
@@ -32,6 +33,7 @@ public class AzureVisuals implements ClientModInitializer {
         KeyBinding waypointKey = key("waypoint", GLFW.GLFW_KEY_B, category);
         KeyBinding friendKey = key("friend", GLFW.GLFW_KEY_G, category);
         KeyBinding zoomKey = key("zoom", GLFW.GLFW_KEY_C, category);
+        KeyBinding acceptKey = key("accept", GLFW.GLFW_KEY_N, category);
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (menuKey.wasPressed()) client.setScreen(new MenuScreen());
@@ -42,11 +44,20 @@ public class AzureVisuals implements ClientModInitializer {
             }
             while (friendKey.wasPressed()) Waypoints.toggleFriend(client);
             runBinds(client);
+            while (acceptKey.wasPressed()) Sharing.accept();
+            Minimap.tick(client);
+            Navigation.tick(client);
             Extras.zooming = config.zoom && client.currentScreen == null && zoomKey.isPressed();
             Extras.tick(client);
             Effects.tick(client);
             Hud.tick(client);
         });
+
+        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+            if (!overlay) Sharing.receive(message.getString());
+        });
+        ClientReceiveMessageEvents.CHAT.register((message, signed, sender, params, time) ->
+                Sharing.receive(message.getString()));
 
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
             if (world.isClient() && entity instanceof LivingEntity living && !living.isInvisible()) {

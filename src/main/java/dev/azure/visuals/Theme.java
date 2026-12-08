@@ -47,7 +47,7 @@ public final class Theme {
     }
 
     static void shadow(DrawContext ctx, int x, int y, int w, int h, float alpha) {
-        for (int i = 5; i > 0; i--) {
+        for (int i = 4; i > 0; i -= 2) {
             round(ctx, x - i, y - i + 2, w + i * 2, h + i * 2, 8 + i, fade(0x18000000, alpha));
         }
     }
