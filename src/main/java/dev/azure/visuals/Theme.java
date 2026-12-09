@@ -11,6 +11,13 @@ public final class Theme {
     static final int TEXT = 0xFFE6EDF3;
     static final int MUTED = 0xFF8B98AD;
 
+    static final String[] MENU_NAMES = {"Темна", "Чорна", "Нічна синя", "Фіолетова", "Бордова"};
+    private static final int[] MENU_BG = {0xF50D1117, 0xF5000000, 0xF50B1530, 0xF5170F2E, 0xF51A0B16};
+
+    static int menuBg() {
+        return MENU_BG[Math.floorMod(AzureVisuals.config.menuTheme, MENU_BG.length)];
+    }
+
     static int rgb() {
         Config c = AzureVisuals.config;
         int i = Math.floorMod(c.accent, NAMES.length);

@@ -128,6 +128,23 @@ final class Info {
         if (c.infoBlock && mc.crosshairTarget instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
             LINES.add("Блок: " + mc.world.getBlockState(hit.getBlockPos()).getBlock().getName().getString());
         }
+        if (c.infoDirection) {
+            String[] names = {"Південь", "Захід", "Північ", "Схід"};
+            LINES.add("Напрям: " + names[Math.floorMod(Math.round(mc.player.getYaw() / 90f), 4)]);
+        }
+        if (c.infoDurability && hand.isDamageable()) {
+            LINES.add("Міцність: " + (hand.getMaxDamage() - hand.getDamage()) + " / " + hand.getMaxDamage());
+        }
+        if (c.infoEntities) {
+            int near = 0;
+            for (net.minecraft.entity.Entity e : mc.world.getEntities()) {
+                if (e instanceof net.minecraft.entity.LivingEntity && e != mc.player && e.squaredDistanceTo(mc.player) < 32 * 32) near++;
+            }
+            LINES.add("Істот поруч: " + near);
+        }
+        if (c.infoTargetDist && mc.crosshairTarget != null && mc.crosshairTarget.getType() != HitResult.Type.MISS) {
+            LINES.add(String.format("До цілі: %.1f м", mc.crosshairTarget.getPos().distanceTo(mc.player.getEyePos())));
+        }
         if (c.infoSession) LINES.add("У грі " + time(now - sessionStart));
         if (c.infoDistance) LINES.add("Пройдено " + (int) distance + " м");
         if (c.infoDeaths) LINES.add("Смертей: " + deaths);

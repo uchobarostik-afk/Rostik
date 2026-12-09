@@ -16,8 +16,8 @@ import java.util.Map;
 import java.util.function.BooleanSupplier;
 
 public class MenuScreen extends Screen {
-    private static final String[] TABS = {"HUD", "Візуали", "Мітки", "Друзі", "Бінди", "Стиль", "Профілі", "Удар", "Світ", "Інфо"};
-    private static final int W = 316, H = 240, SIDE = 70, PER_PAGE = 5;
+    private static final String[] TABS = {"HUD", "Візуали", "Мітки", "Друзі", "Бінди", "Стиль", "Профілі", "Удар", "Світ", "Інфо", "Ще"};
+    private static final int W = 316, H = 260, SIDE = 70, PER_PAGE = 5;
     private static int tab = 0;
     private static final int SLIDER_OFFSET = 14, SLIDER_WIDTH = 180;
 
@@ -43,12 +43,20 @@ public class MenuScreen extends Screen {
         super(Text.literal("Azure Visuals"));
     }
 
+/** How much the whole menu is enlarged. Auto fills as much of the screen as fits. */
+    private float uiScale() {
+        int percent = AzureVisuals.config.menuScale;
+        float fit = Math.min(width / (W + 16f), height / (H + 16f));
+        float want = percent <= 0 ? 2.2f : percent / 100f;
+        return Math.max(0.6f, Math.min(want, fit));
+    }
+
     private int left() {
-        return (width - W) / 2;
+        return (int) ((width / uiScale() - W) / 2);
     }
 
     private int top() {
-        return (height - H) / 2;
+        return (int) ((height / uiScale() - H) / 2);
     }
 
     @Override
@@ -69,7 +77,8 @@ public class MenuScreen extends Screen {
     }
 
     private void field(int x, int y, int w, String hint, int max) {
-        TextFieldWidget f = new TextFieldWidget(textRenderer, x, y, w, 18, Text.literal(hint));
+        TextFieldWidget f = new TextFieldWidget(textRenderer, Math.round(x * uiScale()), Math.round(y * uiScale()),
+                Math.round(w * uiScale()), Math.round(18 * uiScale()), Text.literal(hint));
         f.setMaxLength(max);
         f.setPlaceholder(Text.literal("§8" + hint));
         f.visible = false;
@@ -82,7 +91,10 @@ public class MenuScreen extends Screen {
     }
 
     @Override
-    public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+    public void render(DrawContext ctx, int rawX, int rawY, float delta) {
+        float ui = uiScale();
+        int mouseX = (int) (rawX / ui);
+        int mouseY = (int) (rawY / ui);
         long now = System.nanoTime();
         float dt = Math.min(0.05f, (now - last) / 1_000_000_000f);
         last = now;
@@ -102,21 +114,25 @@ public class MenuScreen extends Screen {
         zones.clear();
 
         float scale = 0.85f + 0.15f * ease;
+        float lw = width / ui;
+        float lh = height / ui;
         ctx.getMatrices().pushMatrix();
-        ctx.getMatrices().translate(width / 2f, height / 2f + (1f - ease) * 20f);
+        ctx.getMatrices().scale(ui, ui);
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().translate(lw / 2f, lh / 2f + (1f - ease) * 20f);
         ctx.getMatrices().scale(scale, scale);
-        ctx.getMatrices().translate(-width / 2f, -height / 2f);
+        ctx.getMatrices().translate(-lw / 2f, -lh / 2f);
 
         int x = left();
         int y = top();
         Theme.shadow(ctx, x, y, W, H, ease);
-        Theme.round(ctx, x, y, W, H, 8, Theme.fade(0xF50D1117, ease));
+        Theme.round(ctx, x, y, W, H, 8, Theme.fade(Theme.menuBg(), ease));
         Theme.round(ctx, x + 3, y + 3, SIDE - 3, H - 6, 6, Theme.fade(Theme.CARD, ease));
         ctx.fillGradient(x + SIDE, y + 3, x + W - 6, y + 28, Theme.fade(Theme.accent(), 0.22f * ease), 0);
         text(ctx, "§lAzure", x + 10, y + 10, Theme.accent(), ease);
 
         for (int i = 0; i < TABS.length; i++) {
-            int ty = y + 24 + i * 21;
+            int ty = y + 24 + i * 20;
             int index = i;
             boolean hover = inside(mouseX, mouseY, x + 4, ty, SIDE - 8, 18);
             float glow = animate("tab" + i, i == tab ? 1f : hover ? 0.4f : 0f, dt);
@@ -181,10 +197,12 @@ public class MenuScreen extends Screen {
                         });
                 button(ctx, "Перемістити HUD", cx, y + 142, 226, mouseX, mouseY, a,
                         () -> client.setScreen(new HudEditorScreen()));
-                text(ctx, "B: мітка тут", cx, y + 172, Theme.MUTED, a);
-                text(ctx, "G: друг під прицілом", cx, y + 184, Theme.MUTED, a);
-                text(ctx, "C (тримати): зум", cx, y + 196, Theme.MUTED, a);
-                text(ctx, "Правий Shift: меню", cx, y + 208, Theme.MUTED, a);
+                button(ctx, "Розмір меню: " + (c.menuScale <= 0 ? "Авто" : c.menuScale + "%"), cx, y + 164, 226,
+                        mouseX, mouseY, a, () -> c.menuScale = c.menuScale <= 0 ? 100 : c.menuScale >= 250 ? 0 : c.menuScale + 25);
+                text(ctx, "B: мітка тут", cx, y + 192, Theme.MUTED, a);
+                text(ctx, "G: друг під прицілом", cx, y + 204, Theme.MUTED, a);
+                text(ctx, "C (тримати): зум", cx, y + 216, Theme.MUTED, a);
+                text(ctx, "Правий Shift: меню", cx, y + 228, Theme.MUTED, a);
             }
             case 6 -> {
                 String[] presets = {"PvP", "Виживання", "Будівництво"};
@@ -250,7 +268,24 @@ public class MenuScreen extends Screen {
                 toggleAt(ctx, "Голод", () -> c.hungerWarning, () -> c.hungerWarning = !c.hungerWarning, cx, ty + 60, a, dt);
                 toggleAt(ctx, "Перерва", () -> c.breakReminder, () -> c.breakReminder = !c.breakReminder, cx + 116, ty + 60, a, dt);
             }
-            default -> {
+            case 10 -> {
+                int i = 0;
+                toggle(ctx, i++, "Гравець", () -> c.inspect, () -> c.inspect = !c.inspect, cx, a, dt);
+                toggle(ctx, i++, "Урон цифрами", () -> c.damageNumbers, () -> c.damageNumbers = !c.damageNumbers, cx, a, dt);
+                toggle(ctx, i++, "Таймери", () -> c.timers, () -> c.timers = !c.timers, cx, a, dt);
+                toggle(ctx, i++, "Згадки в чаті", () -> c.mentionAlert, () -> c.mentionAlert = !c.mentionAlert, cx, a, dt);
+                toggle(ctx, i++, "Картинка", () -> c.overlay, () -> c.overlay = !c.overlay, cx, a, dt);
+                button(ctx, "Журнал чату (Y)", cx, y + 106, 226, mouseX, mouseY, a, () -> client.setScreen(new ChatLogScreen()));
+                button(ctx, "Акаунт: " + Accounts.current(), cx, y + 128, 226, mouseX, mouseY, a,
+                        () -> client.setScreen(new AccountScreen(this)));
+                button(ctx, "Тема меню: " + Theme.MENU_NAMES[Math.floorMod(c.menuTheme, Theme.MENU_NAMES.length)], cx, y + 150, 226,
+                        mouseX, mouseY, a, () -> c.menuTheme = (c.menuTheme + 1) % Theme.MENU_NAMES.length);
+                button(ctx, "Оновити картинку", cx, y + 172, 226, mouseX, mouseY, a, () -> Extras.notify(Overlay.reload()));
+                button(ctx, "Розмір картинки: " + c.overlayScale + "%", cx, y + 194, 226, mouseX, mouseY, a,
+                        () -> c.overlayScale = c.overlayScale >= 200 ? 50 : c.overlayScale + 25);
+                text(ctx, "Файл: config/azurevisuals/overlay.png", cx, y + 222, Theme.MUTED, a);
+            }
+            case 9 -> {
                 int i = 0;
                 toggle(ctx, i++, "Біом", () -> c.infoBiome, () -> c.infoBiome = !c.infoBiome, cx, a, dt);
                 toggle(ctx, i++, "Світло", () -> c.infoLight, () -> c.infoLight = !c.infoLight, cx, a, dt);
@@ -265,13 +300,17 @@ public class MenuScreen extends Screen {
                 toggle(ctx, i++, "Відстань", () -> c.infoDistance, () -> c.infoDistance = !c.infoDistance, cx, a, dt);
                 toggle(ctx, i++, "Смерті", () -> c.infoDeaths, () -> c.infoDeaths = !c.infoDeaths, cx, a, dt);
                 toggle(ctx, i++, "Пам'ять", () -> c.infoMemory, () -> c.infoMemory = !c.infoMemory, cx, a, dt);
-                text(ctx, "K: секундомір  J: копіювати XYZ", cx, y + 188, Theme.MUTED, a);
-                text(ctx, "O: сховати HUD", cx, y + 200, Theme.MUTED, a);
+                toggle(ctx, i++, "Напрям", () -> c.infoDirection, () -> c.infoDirection = !c.infoDirection, cx, a, dt);
+                toggle(ctx, i++, "Міцність", () -> c.infoDurability, () -> c.infoDurability = !c.infoDurability, cx, a, dt);
+                toggle(ctx, i++, "Істоти поруч", () -> c.infoEntities, () -> c.infoEntities = !c.infoEntities, cx, a, dt);
+                toggle(ctx, i++, "Відстань цілі", () -> c.infoTargetDist, () -> c.infoTargetDist = !c.infoTargetDist, cx, a, dt);
+                text(ctx, "K: секундомір  J: копіювати XYZ  O: сховати HUD", cx, y + 236, Theme.MUTED, a);
             }
         }
 
-        super.render(ctx, mouseX, mouseY, delta);
         ctx.getMatrices().popMatrix();
+        ctx.getMatrices().popMatrix();
+        super.render(ctx, rawX, rawY, delta);
     }
 
     private void waypointTab(DrawContext ctx, int cx, int y, int mx, int my, float a, float dt) {
@@ -482,14 +521,14 @@ public class MenuScreen extends Screen {
             if (tab == 5) {
                 int start = left() + SIDE + 8 + SLIDER_OFFSET;
                 for (int i = 0; i < 3; i++) {
-                    if (inside(click.x(), click.y(), start - 4, sliderY[i], SLIDER_WIDTH + 8, 11)) {
+                    if (inside(click.x() / uiScale(), click.y() / uiScale(), start - 4, sliderY[i], SLIDER_WIDTH + 8, 11)) {
                         draggingSlider = i;
-                        return setSlider(click.x(), i);
+                        return setSlider(click.x() / uiScale(), i);
                     }
                 }
             }
             for (Zone z : new ArrayList<>(zones)) {
-                if (inside(click.x(), click.y(), z.x(), z.y(), z.w(), z.h())) {
+                if (inside(click.x() / uiScale(), click.y() / uiScale(), z.x(), z.y(), z.w(), z.h())) {
                     z.action().run();
                     return true;
                 }
@@ -500,7 +539,7 @@ public class MenuScreen extends Screen {
 
     @Override
     public boolean mouseDragged(Click click, double dx, double dy) {
-        if (draggingSlider >= 0) return setSlider(click.x(), draggingSlider);
+        if (draggingSlider >= 0) return setSlider(click.x() / uiScale(), draggingSlider);
         return super.mouseDragged(click, dx, dy);
     }
 

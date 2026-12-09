@@ -4,7 +4,10 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "GameRendererMixin",
-    "InGameHudMixin"
+    "InGameHudMixin",
+    "MinecraftClientAccessor",
+    "TitleScreenMixin",
+    "GameMenuScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 0

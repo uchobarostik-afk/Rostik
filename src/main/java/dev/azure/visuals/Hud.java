@@ -34,6 +34,8 @@ public final class Hud {
     private static final int[] COUNTS = new int[5];
     private static final List<String> FRIENDS = new ArrayList<>();
     private static int ticks;
+    private static final ItemStack[] TIMER_ICONS = {new ItemStack(Items.ENDER_PEARL), new ItemStack(Items.GOLDEN_APPLE),
+            new ItemStack(Items.ENCHANTED_GOLDEN_APPLE), new ItemStack(Items.CHORUS_FRUIT), new ItemStack(Items.SHIELD)};
     static boolean hidden;
 
     /** Heavier lookups run twice a second instead of every frame. */
@@ -256,6 +258,42 @@ public final class Hud {
                 ctx.fill(x + 8, y + 28, x + 8 + (int) (124 * shownHealth), y + 32, Theme.fade(Theme.accent(), a));
             }
         }
+        PlayerEntity who = mc.targetedEntity instanceof PlayerEntity p && !p.isInvisible() ? p : (editing ? mc.player : null);
+        if (c.inspect && who != null) {
+            int[] b = place(ctx, "inspect", sw / 2 + 20, sh / 2 + 62, 140, 40);
+            Theme.round(ctx, b[0], b[1], 140, 40, 5, Theme.BG);
+            ctx.drawText(font, font.trimToWidth(who.getName().getString(), 128), b[0] + 8, b[1] + 4, Theme.TEXT, true);
+            ItemStack[] gear = {who.getEquippedStack(EquipmentSlot.HEAD), who.getEquippedStack(EquipmentSlot.CHEST),
+                    who.getEquippedStack(EquipmentSlot.LEGS), who.getEquippedStack(EquipmentSlot.FEET),
+                    who.getMainHandStack(), who.getOffHandStack()};
+            for (int i = 0; i < gear.length; i++) ctx.drawItem(gear[i], b[0] + 6 + i * 22, b[1] + 20);
+        }
+        if (c.timers) {
+            List<Integer> active = new ArrayList<>();
+            float[] progress = new float[TIMER_ICONS.length];
+            for (int k = 0; k < TIMER_ICONS.length; k++) {
+                progress[k] = mc.player.getItemCooldownManager().getCooldownProgress(TIMER_ICONS[k], 0f);
+                if (progress[k] > 0f || editing) active.add(k);
+            }
+            if (!active.isEmpty()) {
+                int[] b = place(ctx, "timers", 6, sh - 150, 70, active.size() * 18 + 2);
+                Theme.round(ctx, b[0], b[1], b[2], b[3], 4, Theme.BG);
+                int row = 0;
+                for (int k : active) {
+                    int y = b[1] + 2 + row * 18;
+                    ctx.drawItem(TIMER_ICONS[k], b[0] + 2, y);
+                    ctx.fill(b[0] + 22, y + 6, b[0] + 66, y + 10, 0xFF273244);
+                    ctx.fill(b[0] + 22, y + 6, b[0] + 22 + (int) (44 * progress[k]), y + 10, Theme.accent());
+                    row++;
+                }
+            }
+        }
+        if (c.overlay && Overlay.ready()) {
+            int[] size = Overlay.size();
+            int[] b = place(ctx, "overlay", sw - size[0] - 8, sh - size[1] - 40, size[0], size[1]);
+            Overlay.draw(ctx, b[0], b[1]);
+        }
+        DamageNumbers.render(ctx, mc);
         HitParticles.render(ctx, mc);
         Info.bars(ctx, mc);
         list(ctx, "info", 6, 140, editing && Info.LINES.isEmpty() ? List.of("Інформація") : Info.LINES);

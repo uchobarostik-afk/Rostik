@@ -31,6 +31,11 @@ public class Config {
     public int particleType = 0, particleAmount = 1, timeMode = 0, weatherMode = 0;
     public int[] drawing = new int[64];
     public int customTime = 6000;
+    public int menuScale = 0, menuTheme = 0, overlayScale = 100;
+    public boolean inspect = true, damageNumbers = true, timers = true, overlay = false, mentionAlert = true;
+    public List<String> nicks = new ArrayList<>();
+    public int drawSize = 8;
+    public boolean infoDirection = false, infoDurability = false, infoEntities = false, infoTargetDist = false;
     public boolean mapRotate = true;
 
     public boolean minimap = true, screenMarker = true, navigation = true, economy = false;

@@ -11,14 +11,14 @@ import net.minecraft.world.Heightmap;
 import net.minecraft.world.World;
 
 /**
- * Round smooth minimap. Block colors are scanned a few rows per tick, then drawn into a
- * high resolution circle centred on the player. The circle can be rotated on screen.
+ * Round smooth minimap. Terrain colors are scanned a few rows per tick and the picture is
+ * rebuilt only when the player has moved. Rotation is done by the GPU while drawing.
  */
 public final class Minimap {
     static final int VIEW = 90;
-    private static final int AREA = 128;          // scanned blocks per side
-    private static final int ROWS_PER_TICK = 8;
-    private static final int OUT = 256;           // texture resolution
+    private static final int AREA = 112;          // scanned blocks per side
+    private static final int ROWS_PER_TICK = 4;
+    private static final int OUT = 160;           // texture resolution
     private static final float BLOCKS = 88f;      // blocks across the circle
     private static final int DARK = 0xFF11151C;
 
@@ -29,9 +29,14 @@ public final class Minimap {
 
     private static int[] front = new int[AREA * AREA];
     private static int[] back = new int[AREA * AREA];
+    private static final int[] HEIGHTS = new int[AREA * AREA];
+    private static final float[] OFF_X = new float[OUT * OUT];
+    private static final float[] OFF_Y = new float[OUT * OUT];
+    private static final int[] ALPHA = new int[OUT * OUT];
     private static NativeImageBackedTexture map;
-    private static boolean dots;
-    private static int row, scanX, scanZ, frontX, frontZ;
+    private static boolean dots, masked, dirty;
+    private static int row, scanX, scanZ, frontX, frontZ, ticks;
+    private static double composedX = 1e9, composedZ = 1e9;
     private static World scanned;
     private static boolean ready;
 
@@ -43,7 +48,9 @@ public final class Minimap {
             row = 0;
         }
         scan(mc);
-        compose(mc);
+        if (!ready || (++ticks & 1) != 0) return;
+        double moved = Math.abs(mc.player.getX() - composedX) + Math.abs(mc.player.getZ() - composedZ);
+        if (dirty || moved >= 0.35) compose(mc);
     }
 
     private static void scan(MinecraftClient mc) {
@@ -52,29 +59,28 @@ public final class Minimap {
             scanZ = mc.player.getBlockZ();
         }
         BlockPos.Mutable pos = new BlockPos.Mutable();
+        boolean nether = mc.world.getRegistryKey() == World.NETHER;
         for (int n = 0; n < ROWS_PER_TICK && row < AREA; n++, row++) {
             int z = scanZ - AREA / 2 + row;
             for (int col = 0; col < AREA; col++) {
                 int x = scanX - AREA / 2 + col;
                 int color = DARK;
+                int y = 0;
                 if (mc.world.getChunkManager().isChunkLoaded(x >> 4, z >> 4)) {
-                    int y = surface(mc, pos, x, z);
+                    y = surface(mc, pos, x, z, nether);
                     pos.set(x, y, z);
                     BlockState state = mc.world.getBlockState(pos);
                     int rgb = state.getMapColor(mc.world, pos).color;
                     if (rgb != 0) {
                         float shade = 0.9f;
-                        if (mc.world.getRegistryKey() != World.NETHER
-                                && mc.world.getChunkManager().isChunkLoaded(x >> 4, (z - 1) >> 4)) {
-                            int north = mc.world.getTopY(Heightmap.Type.WORLD_SURFACE, x, z - 1) - 1;
-                            shade = Math.max(0.7f, Math.min(1.1f, 0.9f + (y - north) * 0.07f));
-                        }
+                        if (row > 0) shade = Math.max(0.7f, Math.min(1.1f, 0.9f + (y - HEIGHTS[(row - 1) * AREA + col]) * 0.07f));
                         int r = Math.min(255, (int) ((rgb >> 16 & 255) * shade));
                         int g = Math.min(255, (int) ((rgb >> 8 & 255) * shade));
                         int b = Math.min(255, (int) ((rgb & 255) * shade));
                         color = 0xFF000000 | r << 16 | g << 8 | b;
                     }
                 }
+                HEIGHTS[row * AREA + col] = y;
                 back[row * AREA + col] = color;
             }
         }
@@ -85,14 +91,13 @@ public final class Minimap {
             frontX = scanX;
             frontZ = scanZ;
             ready = true;
+            dirty = true;
             row = 0;
         }
     }
 
-    private static int surface(MinecraftClient mc, BlockPos.Mutable pos, int x, int z) {
-        if (mc.world.getRegistryKey() != World.NETHER) {
-            return mc.world.getTopY(Heightmap.Type.WORLD_SURFACE, x, z) - 1;
-        }
+    private static int surface(MinecraftClient mc, BlockPos.Mutable pos, int x, int z, boolean nether) {
+        if (!nether) return mc.world.getTopY(Heightmap.Type.WORLD_SURFACE, x, z) - 1;
         // the nether has a roof, so look for the floor near the player
         int start = mc.player.getBlockY() + 2;
         for (int y = start; y > start - 32; y--) {
@@ -111,7 +116,6 @@ public final class Minimap {
     private static int sample(float x, float z) {
         int x0 = (int) Math.floor(x);
         int z0 = (int) Math.floor(z);
-        // sharpen the blend a little, so the picture stays readable
         float fx = Math.max(0f, Math.min(1f, (x - x0 - 0.5f) * 1.8f + 0.5f));
         float fz = Math.max(0f, Math.min(1f, (z - z0 - 0.5f) * 1.8f + 0.5f));
         int a = cell(x0, z0), b = cell(x0 + 1, z0), c = cell(x0, z0 + 1), d = cell(x0 + 1, z0 + 1);
@@ -124,30 +128,38 @@ public final class Minimap {
         return result;
     }
 
+    private static void buildMask() {
+        float radius = OUT / 2f;
+        float scale = BLOCKS / OUT;
+        for (int py = 0; py < OUT; py++) {
+            for (int px = 0; px < OUT; px++) {
+                float dx = px + 0.5f - radius;
+                float dy = py + 0.5f - radius;
+                float distance = (float) Math.sqrt(dx * dx + dy * dy);
+                int i = py * OUT + px;
+                OFF_X[i] = dx * scale;
+                OFF_Y[i] = dy * scale;
+                ALPHA[i] = distance < radius ? (int) (255 * Math.min(1f, (radius - distance) / 1.5f)) : 0;
+            }
+        }
+        masked = true;
+    }
+
     private static void compose(MinecraftClient mc) {
-        if (!ready) return;
+        if (!masked) buildMask();
         if (map == null) {
             map = new NativeImageBackedTexture("azurevisuals_minimap", OUT, OUT, true);
             mc.getTextureManager().registerTexture(MAP, map);
         }
-        float centerX = (float) (mc.player.getX() - frontX) + AREA / 2f - 0.5f;
-        float centerZ = (float) (mc.player.getZ() - frontZ) + AREA / 2f - 0.5f;
-        float radius = OUT / 2f;
-        float scale = BLOCKS / OUT;
-        int ring = Theme.rgb();
-        for (int py = 0; py < OUT; py++) {
-            float dy = py + 0.5f - radius;
-            for (int px = 0; px < OUT; px++) {
-                float dx = px + 0.5f - radius;
-                float distance = (float) Math.sqrt(dx * dx + dy * dy);
-                int argb = 0;
-                if (distance < radius) {
-                    int rgb = distance > radius - 6 ? ring : sample(centerX + dx * scale, centerZ + dy * scale);
-                    int alpha = (int) (255 * Math.min(1f, (radius - distance) / 1.5f));
-                    argb = alpha << 24 | rgb;
-                }
-                map.getImage().setColorArgb(px, py, argb);
-            }
+        composedX = mc.player.getX();
+        composedZ = mc.player.getZ();
+        dirty = false;
+        float centerX = (float) (composedX - frontX) + AREA / 2f - 0.5f;
+        float centerZ = (float) (composedZ - frontZ) + AREA / 2f - 0.5f;
+        for (int i = 0; i < OUT * OUT; i++) {
+            int alpha = ALPHA[i];
+            int argb = alpha == 0 ? 0 : alpha << 24 | sample(centerX + OFF_X[i], centerZ + OFF_Y[i]);
+            map.getImage().setColorArgb(i % OUT, i / OUT, argb);
         }
         map.upload();
     }
@@ -215,6 +227,14 @@ public final class Minimap {
 
         if (ready && map != null) image(ctx, MAP, cx, cy, angle, VIEW, OUT);
         else Theme.round(ctx, x, y, VIEW, VIEW, VIEW / 2, DARK);
+
+        int ring = Theme.accent();
+        for (int i = 0; i < 96; i++) {
+            double a = Math.PI * 2 * i / 96;
+            int px = Math.round((float) (cx + Math.cos(a) * (VIEW / 2f - 1)));
+            int py = Math.round((float) (cy + Math.sin(a) * (VIEW / 2f - 1)));
+            ctx.fill(px - 1, py - 1, px + 1, py + 1, ring);
+        }
 
         float pixelsPerBlock = VIEW / BLOCKS;
         float limit = VIEW / 2f - 6;

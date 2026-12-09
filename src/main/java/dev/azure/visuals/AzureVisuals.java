@@ -37,6 +37,7 @@ public class AzureVisuals implements ClientModInitializer {
         KeyBinding stopwatchKey = key("stopwatch", GLFW.GLFW_KEY_K, category);
         KeyBinding copyKey = key("copy", GLFW.GLFW_KEY_J, category);
         KeyBinding hideKey = key("hide", GLFW.GLFW_KEY_O, category);
+        KeyBinding chatKey = key("chatlog", GLFW.GLFW_KEY_Y, category);
         Tweaks.registerInventoryAnimation();
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -53,6 +54,8 @@ public class AzureVisuals implements ClientModInitializer {
             while (stopwatchKey.wasPressed()) Info.toggleStopwatch();
             while (copyKey.wasPressed()) Info.copyCoords(client);
             while (hideKey.wasPressed()) Hud.hidden = !Hud.hidden;
+            while (chatKey.wasPressed()) client.setScreen(new ChatLogScreen());
+            DamageNumbers.tick();
             Tweaks.tick(client);
             Info.tick(client);
             Navigation.tick(client);
@@ -63,14 +66,21 @@ public class AzureVisuals implements ClientModInitializer {
         });
 
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
-            if (!overlay) Sharing.receive(message.getString());
+            if (!overlay) {
+                Sharing.receive(message.getString());
+                ChatLog.add(message.getString());
+            }
         });
         ClientReceiveMessageEvents.CHAT.register((message, signed, sender, params, time) ->
-                Sharing.receive(message.getString()));
+{
+                    Sharing.receive(message.getString());
+                    ChatLog.add(message.getString());
+                });
 
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
             if (world.isClient() && entity instanceof LivingEntity living && !living.isInvisible()) {
                 Hud.setTarget(living);
+                DamageNumbers.track(living);
                 Extras.hit();
                 if (config.hitParticles) HitParticles.spawn(living);
             }

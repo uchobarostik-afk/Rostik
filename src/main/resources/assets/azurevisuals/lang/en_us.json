@@ -7,5 +7,6 @@
   "key.azurevisuals.accept": "Accept shared waypoint",
   "key.azurevisuals.stopwatch": "Stopwatch",
   "key.azurevisuals.copy": "Copy coordinates",
-  "key.azurevisuals.hide": "Hide Azure HUD"
+  "key.azurevisuals.hide": "Hide Azure HUD",
+  "key.azurevisuals.chatlog": "Chat log"
 }
