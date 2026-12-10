@@ -15,11 +15,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class EntityMixin {
     @Inject(method = "getDisplayName", at = @At("RETURN"), cancellable = true, require = 0)
     private void azurevisuals$friendColor(CallbackInfoReturnable<Text> cir) {
-        if (AzureVisuals.config == null || !AzureVisuals.config.friendGreen) return;
+        if (AzureVisuals.config == null || !AzureVisuals.config.nickMarks) return;
         // only on the client thread, so the integrated server's chat stays untouched
         if (!MinecraftClient.getInstance().isOnThread()) return;
-        if ((Object) this instanceof PlayerEntity player && AzureVisuals.config.isFriend(player.getName().getString())) {
-            cir.setReturnValue(Text.empty().append(cir.getReturnValue()).formatted(Formatting.GREEN));
-        }
+        if (!((Object) this instanceof PlayerEntity player)) return;
+        int kind = AzureVisuals.config.nickKind(player.getName().getString());
+        if (kind == 0 || (kind == 1 && !AzureVisuals.config.friendGreen)) return;
+        Formatting color = kind == 1 ? Formatting.GREEN : kind == 2 ? Formatting.RED : Formatting.GOLD;
+        String icon = kind == 1 ? "★ " : kind == 2 ? "✖ " : "♛ ";
+        cir.setReturnValue(Text.empty().append(Text.literal(icon)).append(cir.getReturnValue()).formatted(color));
     }
 }

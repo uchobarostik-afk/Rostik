@@ -36,6 +36,69 @@ public final class Capes {
             "Сакура", "Океан", "Королівський", "Моно", "Неон", "Золото"};
     private static final Map<String, String> CHOICES = new ConcurrentHashMap<>();
 
+    private static final Map<String, int[]> BASE = new ConcurrentHashMap<>();
+    private static final Map<String, NativeImageBackedTexture> ANIM = new ConcurrentHashMap<>();
+    private static final Map<String, Long> ANIM_AT = new ConcurrentHashMap<>();
+    static final String[] ANIM_NAMES = {"Без анімації", "Мерехтіння", "Хвилі"};
+
+    /** Library cape with a moving shine; the texture is repainted about 12 times a second. */
+    private static Identifier animated(String name) {
+        Identifier base = library(name);
+        MinecraftClient mc = MinecraftClient.getInstance();
+        int mode = AzureVisuals.config.capeAnim;
+        if (base == null || !mc.isOnThread()) return base;
+        try {
+            int[] pixels = BASE.get(name);
+            if (pixels == null) {
+                var resource = mc.getResourceManager().getResource(base);
+                if (resource.isEmpty()) return base;
+                try (InputStream in = resource.get().getInputStream()) {
+                    NativeImage image = NativeImage.read(in);
+                    if (image.getWidth() != 64 || image.getHeight() != 32) {
+                        image.close();
+                        return base;
+                    }
+                    pixels = new int[64 * 32];
+                    for (int i = 0; i < pixels.length; i++) pixels[i] = image.getColorArgb(i % 64, i / 64);
+                    image.close();
+                }
+                BASE.put(name, pixels);
+            }
+            Identifier id = Identifier.of("azurevisuals", "textures/capes/anim_" + name + ".png");
+            NativeImageBackedTexture texture = ANIM.get(name);
+            if (texture == null) {
+                texture = new NativeImageBackedTexture("azurevisuals_anim_" + name, 64, 32, true);
+                mc.getTextureManager().registerTexture(id, texture);
+                ANIM.put(name, texture);
+                ANIM_AT.put(name, 0L);
+            }
+            long now = System.currentTimeMillis();
+            if (now - ANIM_AT.get(name) >= 80) {
+                ANIM_AT.put(name, now);
+                double t = now / 1000.0;
+                for (int y = 0; y < 32; y++) {
+                    for (int x = 0; x < 64; x++) {
+                        int argb = pixels[y * 64 + x];
+                        int a = argb >>> 24;
+                        if (a != 0) {
+                            double wave = mode == 2 ? Math.sin(y * 0.55 - t * 4.0) : Math.sin((x + y) * 0.45 - t * 3.0);
+                            double k = 1.0 + 0.28 * wave;
+                            int r = Math.min(255, (int) ((argb >> 16 & 255) * k));
+                            int g = Math.min(255, (int) ((argb >> 8 & 255) * k));
+                            int b = Math.min(255, (int) ((argb & 255) * k));
+                            argb = a << 24 | r << 16 | g << 8 | b;
+                        }
+                        texture.getImage().setColorArgb(x, y, argb);
+                    }
+                }
+                texture.upload();
+            }
+            return id;
+        } catch (Exception e) {
+            return base;
+        }
+    }
+
     public static Identifier library(String name) {
         for (String s : LIBRARY) if (s.equals(name)) return Identifier.of("azurevisuals", "textures/capes/lib/" + s + ".png");
         return null;
@@ -75,12 +138,12 @@ public final class Capes {
         }
         if (name.equalsIgnoreCase(Accounts.current())) {
             String own = AzureVisuals.config == null ? "" : AzureVisuals.config.capeChoice;
-            Identifier lib = library(own);
+            Identifier lib = AzureVisuals.config.capeAnim > 0 ? animated(own) : library(own);
             if (lib != null) return lib;
             if (TEXTURES.containsKey("self")) return TEXTURES.get("self");
         }
         String chosen = CHOICES.get(key(name));
-        if (chosen != null) return library(chosen);
+        if (chosen != null) return AzureVisuals.config.capeAnim > 0 ? animated(chosen) : library(chosen);
         return TEXTURES.get(key(name));
     }
 

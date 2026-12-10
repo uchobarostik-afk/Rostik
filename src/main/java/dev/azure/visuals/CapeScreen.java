@@ -32,14 +32,16 @@ class CapeScreen extends PanelScreen {
                 Extras.notify("Плащ обрано: " + name);
             });
         }
-        button(ctx, "Без плаща з бібліотеки", px() + 12, py() + 198, 130, mx, my, () -> {
+        button(ctx, "Без плаща", px() + 12, py() + 198, 70, mx, my, () -> {
             c.capeChoice = "";
             c.save();
         });
-        button(ctx, "Оновити", px() + 148, py() + 198, 60, mx, my, Capes::refresh);
+        button(ctx, "Анімація: " + Capes.ANIM_NAMES[Math.floorMod(c.capeAnim, 3)], px() + 148, py() + 198, 140, mx, my,
+                () -> c.capeAnim = (c.capeAnim + 1) % 3);
+        button(ctx, "Оновити", px() + 86, py() + 198, 56, mx, my, Capes::refresh);
         label(ctx, "Інші гравці з модом побачать твій плащ, якщо", px() + 12, py() + 158, Theme.MUTED);
         label(ctx, "в capes.json (репозиторій) є рядок: \"Нік\": \"azure\"", px() + 12, py() + 170, Theme.MUTED);
         label(ctx, "Своя картинка: config/azurevisuals/cape.png", px() + 12, py() + 182, Theme.MUTED);
-        label(ctx, "Обрано: " + (c.capeChoice.isEmpty() ? "нічого" : c.capeChoice), px() + 214, py() + 203, Theme.MUTED);
+        label(ctx, "Обрано: " + (c.capeChoice.isEmpty() ? "нічого" : c.capeChoice), px() + 150, py() + 9, Theme.MUTED);
     }
 }

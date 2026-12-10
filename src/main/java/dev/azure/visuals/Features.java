@@ -81,6 +81,60 @@ final class Features {
         Extras.notify("Налаштування скопійовано в буфер");
     }
 
+    /** Downloads settings JSON from an https address, for example a raw GitHub or gist link. */
+    static void importFromUrl(MinecraftClient mc, String url) {
+        if (url == null || !url.startsWith("https://")) {
+            Extras.notify("Потрібне посилання https://…");
+            return;
+        }
+        Thread thread = new Thread(() -> {
+            try {
+                java.net.http.HttpClient http = java.net.http.HttpClient.newBuilder()
+                        .connectTimeout(java.time.Duration.ofSeconds(8)).build();
+                java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder(java.net.URI.create(url))
+                        .timeout(java.time.Duration.ofSeconds(10)).GET().build();
+                java.net.http.HttpResponse<java.io.InputStream> response =
+                        http.send(request, java.net.http.HttpResponse.BodyHandlers.ofInputStream());
+                String text;
+                try (java.io.InputStream in = response.body()) {
+                    if (response.statusCode() != 200) throw new Exception("status");
+                    byte[] data = in.readNBytes(200 * 1024 + 1);
+                    if (data.length > 200 * 1024) throw new Exception("too big");
+                    text = new String(data, java.nio.charset.StandardCharsets.UTF_8);
+                }
+                String json = text;
+                mc.execute(() -> apply(json));
+            } catch (Exception e) {
+                mc.execute(() -> Extras.notify("Не вдалося завантажити налаштування"));
+            }
+        }, "azurevisuals-import");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private static void apply(String text) {
+        try {
+            if (text == null || !text.trim().startsWith("{")) {
+                Extras.notify("За посиланням немає налаштувань");
+                return;
+            }
+            Config loaded = new Gson().fromJson(text, Config.class);
+            if (loaded == null) {
+                Extras.notify("Не вдалося прочитати налаштування");
+                return;
+            }
+            Config c = AzureVisuals.config;
+            for (Field f : Config.class.getFields()) {
+                if (Modifier.isStatic(f.getModifiers()) || Modifier.isFinal(f.getModifiers())) continue;
+                f.set(c, f.get(loaded));
+            }
+            c.save();
+            Extras.notify("Налаштування імпортовано");
+        } catch (Exception e) {
+            Extras.notify("Помилка імпорту");
+        }
+    }
+
     /** Reads settings from the clipboard (JSON produced by export). */
     static void importFromClipboard(MinecraftClient mc) {
         try {

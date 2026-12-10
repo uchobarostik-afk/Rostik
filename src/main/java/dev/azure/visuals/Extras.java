@@ -33,8 +33,23 @@ public final class Extras {
     private static float zoom = 1f;
     private static long zoomTime = System.nanoTime();
 
+    static final String[] NOTIFY_SOUNDS = {"Вимкнено", "Тік", "Дзвіночок", "Досвід", "Рівень"};
+
+    static void notifySound(MinecraftClient mc) {
+        Config c = AzureVisuals.config;
+        if (mc.player == null || c.notifySound <= 0) return;
+        SoundEvent sound = switch (c.notifySound) {
+            case 1 -> SoundEvents.ENTITY_ARROW_HIT_PLAYER;
+            case 2 -> SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME;
+            case 3 -> SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP;
+            default -> SoundEvents.ENTITY_PLAYER_LEVELUP;
+        };
+        mc.player.playSound(sound, Math.max(0f, Math.min(1f, c.notifyVolume / 100f)), 1.1f);
+    }
+
     static void notify(String text) {
         MinecraftClient mc = MinecraftClient.getInstance();
+        notifySound(mc);
         if (!AzureVisuals.config.notifications) {
             if (mc.player != null) mc.player.sendMessage(Text.literal(text), true);
             return;

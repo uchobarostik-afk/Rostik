@@ -8,5 +8,6 @@
   "key.azurevisuals.stopwatch": "Stopwatch",
   "key.azurevisuals.copy": "Copy coordinates",
   "key.azurevisuals.hide": "Hide Azure HUD",
-  "key.azurevisuals.chatlog": "Chat log"
+  "key.azurevisuals.chatlog": "Chat log",
+  "key.azurevisuals.quick": "Quick settings"
 }

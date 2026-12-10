@@ -44,6 +44,10 @@ public class Config {
     public boolean planPin = false;
     public String capeChoice = "", planItem = "", capesNote = "";
     public int planCount = 1;
+    public boolean updateCheck = true, nickMarks = true, userTimers = false, pickupLog = false, killStats = false;
+    public boolean speedGraph = false, sprintFov = false;
+    public int notifySound = 0, notifyVolume = 60, capeAnim = 0;
+    public List<String> enemies = new ArrayList<>(), staff = new ArrayList<>();
     public String[] noteLines = new String[6];
 
     public boolean minimap = true, screenMarker = true, navigation = true, economy = false;
@@ -145,6 +149,14 @@ public class Config {
             jumpCircle = false;
         }
         save();
+    }
+
+    /** 0 none, 1 friend, 2 enemy, 3 staff. */
+    public int nickKind(String name) {
+        if (isFriend(name)) return 1;
+        if (enemies.stream().anyMatch(f -> f.equalsIgnoreCase(name))) return 2;
+        if (staff.stream().anyMatch(f -> f.equalsIgnoreCase(name))) return 3;
+        return 0;
     }
 
     public boolean isFriend(String name) {

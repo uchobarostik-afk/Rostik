@@ -38,9 +38,11 @@ public class AzureVisuals implements ClientModInitializer {
         KeyBinding copyKey = key("copy", GLFW.GLFW_KEY_J, category);
         KeyBinding hideKey = key("hide", GLFW.GLFW_KEY_O, category);
         KeyBinding chatKey = key("chatlog", GLFW.GLFW_KEY_Y, category);
+        KeyBinding quickKey = key("quick", GLFW.GLFW_KEY_RIGHT_CONTROL, category);
         Tweaks.registerInventoryAnimation();
         RecipeHints.register();
         Capes.refresh();
+        Updater.check();
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (menuKey.wasPressed()) client.setScreen(new MenuScreen());
@@ -57,6 +59,10 @@ public class AzureVisuals implements ClientModInitializer {
             while (copyKey.wasPressed()) Info.copyCoords(client);
             while (hideKey.wasPressed()) Hud.hidden = !Hud.hidden;
             while (chatKey.wasPressed()) client.setScreen(new ChatLogScreen());
+            while (quickKey.wasPressed()) {
+                if (client.currentScreen == null) client.setScreen(new QuickScreen());
+            }
+            More.tick(client);
             DamageNumbers.tick();
             Tweaks.tick(client);
             Info.tick(client);
@@ -86,6 +92,7 @@ public class AzureVisuals implements ClientModInitializer {
                 Hud.setTarget(living);
                 DamageNumbers.track(living);
                 Extras.hit();
+                More.attacked(living);
                 if (config.hitParticles) HitParticles.spawn(living);
             }
             return ActionResult.PASS;

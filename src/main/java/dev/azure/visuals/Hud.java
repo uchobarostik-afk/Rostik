@@ -312,6 +312,7 @@ public final class Hud {
             Overlay.draw(ctx, b[0], b[1]);
         }
         Features.render(ctx, mc, editing);
+        More.render(ctx, mc, editing);
         Planner.render(ctx, mc, editing);
         DamageNumbers.render(ctx, mc);
         HitParticles.render(ctx, mc);

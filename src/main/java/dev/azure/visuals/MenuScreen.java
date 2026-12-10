@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.function.BooleanSupplier;
 
 public class MenuScreen extends Screen {
-    private static final String[] TABS = {"HUD", "Візуали", "Мітки", "Друзі", "Бінди", "Стиль", "Профілі", "Удар", "Світ", "Інфо", "Ще", "Інше", "Плюс"};
+    private static final String[] TABS = {"HUD", "Візуали", "Мітки", "Друзі", "Бінди", "Стиль", "Профілі", "Удар", "Світ", "Інфо", "Ще", "Інше", "Плюс", "Утиліти"};
     private static final int W = 316, H = 280, SIDE = 70, PER_PAGE = 5;
     private static int tab = 0;
     private static final int SLIDER_OFFSET = 14, SLIDER_WIDTH = 180;
@@ -73,6 +73,8 @@ public class MenuScreen extends Screen {
             field(x, y, 188, "/команда", 200);
         } else if (tab == 8) {
             field(x, y, 140, "год:хв, напр. 18:30", 5);
+        } else if (tab == 12) {
+            field(x, y + 158, 140, "https://… посилання на JSON", 300);
         } else if (tab == 11) {
             field(x, y + 138, 226, "Адреса capes.json (https)", 300);
             fields.get(0).setText(AzureVisuals.config.capesUrl);
@@ -271,6 +273,30 @@ public class MenuScreen extends Screen {
                 toggleAt(ctx, "Голод", () -> c.hungerWarning, () -> c.hungerWarning = !c.hungerWarning, cx, ty + 60, a, dt);
                 toggleAt(ctx, "Перерва", () -> c.breakReminder, () -> c.breakReminder = !c.breakReminder, cx + 116, ty + 60, a, dt);
             }
+            case 13 -> {
+                int i = 0;
+                toggle(ctx, i++, "Оновлення", () -> c.updateCheck, () -> c.updateCheck = !c.updateCheck, cx, a, dt);
+                toggle(ctx, i++, "Значки ніків", () -> c.nickMarks, () -> c.nickMarks = !c.nickMarks, cx, a, dt);
+                toggle(ctx, i++, "Таймери", () -> c.userTimers, () -> c.userTimers = !c.userTimers, cx, a, dt);
+                toggle(ctx, i++, "Лог підбору", () -> c.pickupLog, () -> c.pickupLog = !c.pickupLog, cx, a, dt);
+                toggle(ctx, i++, "K/D", () -> c.killStats, () -> c.killStats = !c.killStats, cx, a, dt);
+                toggle(ctx, i++, "Графік пінгу", () -> c.speedGraph, () -> c.speedGraph = !c.speedGraph, cx, a, dt);
+                toggle(ctx, i++, "FOV спринту", () -> c.sprintFov, () -> c.sprintFov = !c.sprintFov, cx, a, dt);
+                button(ctx, "Таймери: задати", cx, y + 120, 226, mouseX, mouseY, a, () -> client.setScreen(new TimerScreen(this)));
+                button(ctx, "Звук сповіщень: " + Extras.NOTIFY_SOUNDS[Math.floorMod(c.notifySound, Extras.NOTIFY_SOUNDS.length)],
+                        cx, y + 142, 226, mouseX, mouseY, a, () -> {
+                            c.notifySound = (c.notifySound + 1) % Extras.NOTIFY_SOUNDS.length;
+                            Extras.notifySound(client);
+                        });
+                button(ctx, "Гучність: " + c.notifyVolume + "%", cx, y + 164, 226, mouseX, mouseY, a, () -> {
+                    c.notifyVolume = c.notifyVolume >= 100 ? 20 : c.notifyVolume + 20;
+                    Extras.notifySound(client);
+                });
+                button(ctx, "Швидкі налаштування (Правий Ctrl)", cx, y + 186, 226, mouseX, mouseY, a,
+                        () -> client.setScreen(new QuickScreen()));
+                text(ctx, "Лог підбору: тримай P. K/D рахується за", cx, y + 214, Theme.MUTED, a);
+                text(ctx, "добитими ціллями. Графік: пінг і FPS.", cx, y + 226, Theme.MUTED, a);
+            }
             case 12 -> {
                 int i = 0;
                 toggle(ctx, i++, "Радар мобів", () -> c.mapMobs, () -> c.mapMobs = !c.mapMobs, cx, a, dt);
@@ -287,9 +313,11 @@ public class MenuScreen extends Screen {
                 button(ctx, "Експорт у буфер", cx, y + 164, 110, mouseX, mouseY, a, () -> Features.export(client));
                 button(ctx, "Імпорт з буфера", cx + 116, y + 164, 110, mouseX, mouseY, a,
                         () -> Features.importFromClipboard(client));
-                text(ctx, "Експорт: вставляй у файл чи месенджер,", cx, y + 192, Theme.MUTED, a);
-                text(ctx, "а імпорт читає JSON з буфера обміну.", cx, y + 204, Theme.MUTED, a);
-                text(ctx, "Мітки: клік по кольору — категорія.", cx, y + 216, Theme.MUTED, a);
+                button(ctx, "Імпорт за URL", cx + 146, y + 188, 80, mouseX, mouseY, a, () -> {
+                    if (!fields.isEmpty()) Features.importFromUrl(client, fields.get(0).getText().trim());
+                });
+                text(ctx, "Друг ділиться посиланням на JSON (raw GitHub", cx, y + 214, Theme.MUTED, a);
+                text(ctx, "чи gist), ти вставляєш його сюди й тиснеш імпорт.", cx, y + 226, Theme.MUTED, a);
             }
             case 11 -> {
                 int i = 0;
@@ -414,15 +442,30 @@ public class MenuScreen extends Screen {
         zones.add(new Zone(x, y, w, 18, action));
     }
 
+    private static int listMode = 0;
+    private static final String[] LIST_NAMES = {"Друзі ★", "Вороги ✖", "Адміни ♛"};
+
+    private List<String> activeList() {
+        Config c = AzureVisuals.config;
+        return listMode == 0 ? c.friends : listMode == 1 ? c.enemies : c.staff;
+    }
+
     private void friendTab(DrawContext ctx, int cx, int y, int mx, int my, float a, float dt) {
         Config c = AzureVisuals.config;
+        List<String> names = activeList();
         button(ctx, "+", cx + 192, y + 30, 34, mx, my, a, this::addFriend);
-        clampScroll(c.friends.size());
-        for (int i = scroll; i < Math.min(c.friends.size(), scroll + PER_PAGE); i++) {
-            String name = c.friends.get(i);
-            row(ctx, name, cx, y + 54 + (i - scroll) * 20, mx, my, a, () -> c.friends.remove(name));
+        clampScroll(names.size());
+        for (int i = scroll; i < Math.min(names.size(), scroll + PER_PAGE); i++) {
+            String name = names.get(i);
+            row(ctx, name, cx, y + 54 + (i - scroll) * 20, mx, my, a, () -> names.remove(name));
         }
-        if (c.friends.isEmpty()) text(ctx, "Список порожній", cx, y + 58, Theme.MUTED, a);
+        if (names.isEmpty()) text(ctx, "Список порожній", cx, y + 58, Theme.MUTED, a);
+        button(ctx, "Список: " + LIST_NAMES[listMode] + "  (натисни)", cx, y + 160, 226, mx, my, a, () -> {
+            listMode = (listMode + 1) % 3;
+            scroll = 0;
+        });
+        toggleAt(ctx, "Значки ніків", () -> c.nickMarks, () -> c.nickMarks = !c.nickMarks, cx, y + 182, a, dt);
+        toggleAt(ctx, "Зелені друзі", () -> c.friendGreen, () -> c.friendGreen = !c.friendGreen, cx + 116, y + 182, a, dt);
         int ty = y + H - 38;
         toggleAt(ctx, "Кільце", () -> c.friendRing, () -> c.friendRing = !c.friendRing, cx, ty, a, dt);
         toggleAt(ctx, "Список", () -> c.friendHud, () -> c.friendHud = !c.friendHud, cx + 116, ty, a, dt);
@@ -501,8 +544,9 @@ public class MenuScreen extends Screen {
 
     private void addFriend() {
         String name = fields.get(0).getText().trim();
-        if (name.isEmpty() || AzureVisuals.config.isFriend(name)) return;
-        AzureVisuals.config.friends.add(name);
+        List<String> names = activeList();
+        if (name.isEmpty() || names.stream().anyMatch(n -> n.equalsIgnoreCase(name))) return;
+        names.add(name);
         fields.get(0).setText("");
     }
 
