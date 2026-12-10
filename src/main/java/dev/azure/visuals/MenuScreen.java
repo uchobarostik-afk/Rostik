@@ -391,7 +391,7 @@ public class MenuScreen extends Screen {
         }
         if (Sharing.pending == null) {
             toggleAt(ctx, "Крутити карту", () -> c.mapRotate, () -> c.mapRotate = !c.mapRotate, cx, y + 138, a, dt);
-            button(ctx, "Масштаб: " + Minimap.blocks() + " бл.", cx + 116, y + 138, 110, mouseX, mouseY, a, () -> {
+            button(ctx, "Масштаб: " + Minimap.blocks() + " бл.", cx + 116, y + 138, 110, mx, my, a, () -> {
                 int[] steps = {40, 64, 88, 112};
                 int next = 0;
                 for (int i = 0; i < steps.length; i++) if (steps[i] == Minimap.blocks()) next = (i + 1) % steps.length;
