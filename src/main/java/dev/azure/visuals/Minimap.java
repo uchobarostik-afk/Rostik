@@ -1,6 +1,7 @@
 package dev.azure.visuals;
 
 import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
@@ -15,17 +16,72 @@ import net.minecraft.world.World;
  * rebuilt only when the player has moved. Rotation is done by the GPU while drawing.
  */
 public final class Minimap {
-    static final int VIEW = 90;
-    private static final int AREA = 112;          // scanned blocks per side
+    static final int VIEW = 100;
+    private static final int AREA = 144;          // scanned blocks per side
     private static final int ROWS_PER_TICK = 4;
-    private static final int OUT = 160;           // texture resolution
-    private static final float BLOCKS = 88f;      // blocks across the circle
+    private static final int OUT = 192;           // texture resolution
+    private static int lastBlocks;
+
+    /** Blocks across the circle, chosen in the menu. */
+    static int blocks() {
+        int b = AzureVisuals.config.mapBlocks;
+        return b < 24 ? 64 : Math.min(b, 112);
+    }
     private static final int DARK = 0xFF11151C;
 
     private static final Identifier MAP = Identifier.of("azurevisuals", "minimap");
     private static final Identifier ME = Identifier.of("azurevisuals", "dot_me");
     private static final Identifier PIN = Identifier.of("azurevisuals", "dot_pin");
     private static final Identifier DOT = Identifier.of("azurevisuals", "dot_point");
+    private static final Identifier[] CAT_DOTS = new Identifier[Waypoints.CAT_NAMES.length];
+    private static final java.util.List<net.minecraft.entity.mob.MobEntity> MOBS = new java.util.ArrayList<>();
+    private static long mobsAt = -100;
+    private static final java.util.Map<String, Identifier> FACES = new java.util.HashMap<>();
+    private static final String[] FACE_NAMES = {"zombie", "husk", "drowned", "zombie_villager", "skeleton", "stray",
+            "wither_skeleton", "creeper", "spider", "cave_spider", "enderman", "pig", "cow", "mooshroom", "sheep",
+            "chicken", "villager", "slime", "magma_cube", "witch", "blaze", "wolf", "piglin", "zombified_piglin"};
+
+    private static void scanMobs(MinecraftClient mc, double radius) {
+        long t = mc.world.getTime();
+        if (t - mobsAt < 5 && t >= mobsAt) return;
+        mobsAt = t;
+        MOBS.clear();
+        net.minecraft.util.math.Box box = mc.player.getBoundingBox().expand(radius, 24, radius);
+        for (net.minecraft.entity.mob.MobEntity e : mc.world.getEntitiesByClass(net.minecraft.entity.mob.MobEntity.class,
+                box, m -> m.isAlive() && !m.isInvisible())) {
+            MOBS.add(e);
+            if (MOBS.size() >= 64) break;
+        }
+    }
+
+    private static void drawMobs(DrawContext ctx, MinecraftClient mc, float cx, float cy, float pixelsPerBlock,
+                                 double cos, double sin, float limit) {
+        Config c = AzureVisuals.config;
+        scanMobs(mc, blocks() * 0.6);
+        for (net.minecraft.entity.mob.MobEntity e : MOBS) {
+            double dx = (e.getX() - mc.player.getX()) * pixelsPerBlock;
+            double dz = (e.getZ() - mc.player.getZ()) * pixelsPerBlock;
+            double sx = dx * cos - dz * sin;
+            double sy = dx * sin + dz * cos;
+            if (sx * sx + sy * sy > limit * limit) continue;
+            int px = Math.round((float) (cx + sx));
+            int py = Math.round((float) (cy + sy));
+            Identifier face = null;
+            if (c.mapHeads) {
+                String path = net.minecraft.registry.Registries.ENTITY_TYPE.getId(e.getType()).getPath();
+                face = FACES.get(path);
+            }
+            if (face != null) {
+                ctx.fill(px - 5, py - 5, px + 5, py + 5, 0xB0000000);
+                ctx.drawTexture(RenderPipelines.GUI_TEXTURED, face, px - 4, py - 4, 0f, 0f, 8, 8, 8, 8, 8, 8);
+            } else {
+                boolean hostile = e instanceof net.minecraft.entity.mob.HostileEntity;
+                int color = hostile ? 0xFFEF4444 : 0xFF4ADE80;
+                ctx.fill(px - 3, py - 3, px + 3, py + 3, 0xFF000000);
+                ctx.fill(px - 2, py - 2, px + 2, py + 2, color);
+            }
+        }
+    }
 
     private static int[] front = new int[AREA * AREA];
     private static int[] back = new int[AREA * AREA];
@@ -48,9 +104,10 @@ public final class Minimap {
             row = 0;
         }
         scan(mc);
-        if (!ready || (++ticks & 1) != 0) return;
+        if (!ready || ++ticks % 3 != 0) return;
         double moved = Math.abs(mc.player.getX() - composedX) + Math.abs(mc.player.getZ() - composedZ);
-        if (dirty || moved >= 0.35) compose(mc);
+        if (blocks() != lastBlocks) dirty = true;
+        if (dirty || moved >= 0.3) compose(mc);
     }
 
     private static void scan(MinecraftClient mc) {
@@ -59,6 +116,7 @@ public final class Minimap {
             scanZ = mc.player.getBlockZ();
         }
         BlockPos.Mutable pos = new BlockPos.Mutable();
+        BlockPos.Mutable below = new BlockPos.Mutable();
         boolean nether = mc.world.getRegistryKey() == World.NETHER;
         for (int n = 0; n < ROWS_PER_TICK && row < AREA; n++, row++) {
             int z = scanZ - AREA / 2 + row;
@@ -70,14 +128,36 @@ public final class Minimap {
                     y = surface(mc, pos, x, z, nether);
                     pos.set(x, y, z);
                     BlockState state = mc.world.getBlockState(pos);
-                    int rgb = state.getMapColor(mc.world, pos).color;
+                    int rgb;
+                    boolean fluid = false;
+                    if (state.isOf(Blocks.LAVA)) {
+                        rgb = 0xE8721C;
+                        fluid = true;
+                    } else if (state.isOf(Blocks.WATER)) {
+                        int depth = 0;
+                        for (int d = 1; d <= 12; d++) {
+                            below.set(x, y - d, z);
+                            if (!mc.world.getBlockState(below).isOf(Blocks.WATER)) break;
+                            depth = d;
+                        }
+                        float k = 1f - depth / 12f * 0.6f;
+                        rgb = (int) (0x3F * k) << 16 | (int) (0x76 * k) << 8 | (int) (0xE4 * k);
+                        fluid = true;
+                    } else {
+                        rgb = state.getMapColor(mc.world, pos).color;
+                    }
                     if (rgb != 0) {
-                        float shade = 0.9f;
-                        if (row > 0) shade = Math.max(0.7f, Math.min(1.1f, 0.9f + (y - HEIGHTS[(row - 1) * AREA + col]) * 0.07f));
+                        float shade = 1f;
+                        if (!fluid) {
+                            float diff = 0f;
+                            if (row > 0) diff += y - HEIGHTS[(row - 1) * AREA + col];
+                            if (col > 0) diff += y - HEIGHTS[row * AREA + col - 1];
+                            shade = Math.max(0.65f, Math.min(1.15f, 0.9f + diff * 0.05f));
+                        }
                         int r = Math.min(255, (int) ((rgb >> 16 & 255) * shade));
                         int g = Math.min(255, (int) ((rgb >> 8 & 255) * shade));
-                        int b = Math.min(255, (int) ((rgb & 255) * shade));
-                        color = 0xFF000000 | r << 16 | g << 8 | b;
+                        int bl = Math.min(255, (int) ((rgb & 255) * shade));
+                        color = 0xFF000000 | r << 16 | g << 8 | bl;
                     }
                 }
                 HEIGHTS[row * AREA + col] = y;
@@ -113,11 +193,11 @@ public final class Minimap {
     }
 
     /** Blends the four nearest blocks so edges are not blocky. */
-    private static int sample(float x, float z) {
+    private static int sample(float x, float z, float sharp) {
         int x0 = (int) Math.floor(x);
         int z0 = (int) Math.floor(z);
-        float fx = Math.max(0f, Math.min(1f, (x - x0 - 0.5f) * 1.8f + 0.5f));
-        float fz = Math.max(0f, Math.min(1f, (z - z0 - 0.5f) * 1.8f + 0.5f));
+        float fx = Math.max(0f, Math.min(1f, (x - x0 - 0.5f) * sharp + 0.5f));
+        float fz = Math.max(0f, Math.min(1f, (z - z0 - 0.5f) * sharp + 0.5f));
         int a = cell(x0, z0), b = cell(x0 + 1, z0), c = cell(x0, z0 + 1), d = cell(x0 + 1, z0 + 1);
         int result = 0;
         for (int shift = 0; shift <= 16; shift += 8) {
@@ -130,15 +210,14 @@ public final class Minimap {
 
     private static void buildMask() {
         float radius = OUT / 2f;
-        float scale = BLOCKS / OUT;
         for (int py = 0; py < OUT; py++) {
             for (int px = 0; px < OUT; px++) {
                 float dx = px + 0.5f - radius;
                 float dy = py + 0.5f - radius;
                 float distance = (float) Math.sqrt(dx * dx + dy * dy);
                 int i = py * OUT + px;
-                OFF_X[i] = dx * scale;
-                OFF_Y[i] = dy * scale;
+                OFF_X[i] = dx;
+                OFF_Y[i] = dy;
                 ALPHA[i] = distance < radius ? (int) (255 * Math.min(1f, (radius - distance) / 1.5f)) : 0;
             }
         }
@@ -154,11 +233,15 @@ public final class Minimap {
         composedX = mc.player.getX();
         composedZ = mc.player.getZ();
         dirty = false;
+        lastBlocks = blocks();
+        float scale = lastBlocks / (float) OUT;
+        // the closer the zoom, the crisper the block edges
+        float sharp = Math.max(1.8f, OUT / (float) lastBlocks * 0.9f);
         float centerX = (float) (composedX - frontX) + AREA / 2f - 0.5f;
         float centerZ = (float) (composedZ - frontZ) + AREA / 2f - 0.5f;
         for (int i = 0; i < OUT * OUT; i++) {
             int alpha = ALPHA[i];
-            int argb = alpha == 0 ? 0 : alpha << 24 | sample(centerX + OFF_X[i], centerZ + OFF_Y[i]);
+            int argb = alpha == 0 ? 0 : alpha << 24 | sample(centerX + OFF_X[i] * scale, centerZ + OFF_Y[i] * scale, sharp);
             map.getImage().setColorArgb(i % OUT, i / OUT, argb);
         }
         map.upload();
@@ -214,6 +297,11 @@ public final class Minimap {
             createDot(mc, ME, 0x2F80FF, true);
             createDot(mc, PIN, 0xFFC400, false);
             createDot(mc, DOT, 0x8B5CF6, false);
+            for (int i = 0; i < CAT_DOTS.length; i++) {
+                CAT_DOTS[i] = Identifier.of("azurevisuals", "dot_cat" + i);
+                createDot(mc, CAT_DOTS[i], Waypoints.CAT_COLORS[i], false);
+            }
+            for (String name : FACE_NAMES) FACES.put(name, Identifier.of("azurevisuals", "textures/mobs/" + name + ".png"));
             dots = true;
         }
         float cx = x + VIEW / 2f;
@@ -236,8 +324,9 @@ public final class Minimap {
             ctx.fill(px - 1, py - 1, px + 1, py + 1, ring);
         }
 
-        float pixelsPerBlock = VIEW / BLOCKS;
+        float pixelsPerBlock = VIEW / (float) blocks();
         float limit = VIEW / 2f - 6;
+        if (AzureVisuals.config.mapMobs) drawMobs(ctx, mc, cx, cy, pixelsPerBlock, cos, sin, VIEW / 2f - 8);
         for (Config.Waypoint w : Waypoints.here(mc)) {
             double dx = (w.x + 0.5 - mc.player.getX()) * pixelsPerBlock;
             double dz = (w.z + 0.5 - mc.player.getZ()) * pixelsPerBlock;
@@ -248,7 +337,7 @@ public final class Minimap {
                 sx *= limit / length;
                 sy *= limit / length;
             }
-            image(ctx, w.pinned ? PIN : DOT, (float) (cx + sx), (float) (cy + sy), 0f, w.pinned ? 8 : 6, 64);
+            image(ctx, w.pinned ? PIN : CAT_DOTS[Waypoints.cat(w)], (float) (cx + sx), (float) (cy + sy), 0f, w.pinned ? 8 : 6, 64);
         }
 
         image(ctx, ME, cx, cy, rotate ? 0f : (float) Math.toRadians(yaw - 180f), 28, 64);

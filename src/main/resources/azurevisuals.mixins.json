@@ -7,7 +7,10 @@
     "InGameHudMixin",
     "MinecraftClientAccessor",
     "TitleScreenMixin",
-    "GameMenuScreenMixin"
+    "GameMenuScreenMixin",
+    "EntityMixin",
+    "AbstractClientPlayerEntityMixin",
+    "HeldItemRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 0

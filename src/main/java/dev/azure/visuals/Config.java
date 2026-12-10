@@ -34,9 +34,17 @@ public class Config {
     public int menuScale = 0, menuTheme = 0, overlayScale = 100;
     public boolean inspect = true, damageNumbers = true, timers = true, overlay = false, mentionAlert = true;
     public List<String> nicks = new ArrayList<>();
+    public boolean friendGreen = true, showCapes = true, recipeHints = true, eventCoords = true, handSmall = false;
+    public int swingStyle = 0, eventDim = 0, mapBlocks = 64;
+    public String capesUrl = "";
     public int drawSize = 8;
     public boolean infoDirection = false, infoDurability = false, infoEntities = false, infoTargetDist = false;
     public boolean mapRotate = true;
+    public boolean mapMobs = true, mapHeads = true, totemRemind = false, notesOn = false, durabilityHud = true;
+    public boolean planPin = false;
+    public String capeChoice = "", planItem = "", capesNote = "";
+    public int planCount = 1;
+    public String[] noteLines = new String[6];
 
     public boolean minimap = true, screenMarker = true, navigation = true, economy = false;
 
@@ -55,6 +63,7 @@ public class Config {
         public String name, world, dimension;
         public int x, y, z;
         public boolean pinned;
+        public int category;
     }
 
     public static class Bind {

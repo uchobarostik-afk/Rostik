@@ -11,7 +11,18 @@ public final class Navigation {
     static void render(DrawContext ctx, MinecraftClient mc) {
         Config c = AzureVisuals.config;
         Config.Waypoint w = Waypoints.pinned(mc);
-        if (w == null) return;
+        if (w == null) {
+            for (Config.Waypoint other : c.waypoints) {
+                if (!other.pinned || !Waypoints.world(mc).equals(other.world)) continue;
+                String text = other.name + " (" + other.x + " " + other.y + " " + other.z + ") в іншому світі: "
+                        + other.dimension.substring(other.dimension.indexOf(':') + 1);
+                int width = mc.textRenderer.getWidth(text) + 16;
+                Theme.round(ctx, (ctx.getScaledWindowWidth() - width) / 2, 6, width, 17, 5, Theme.BG);
+                ctx.drawCenteredTextWithShadow(mc.textRenderer, text, ctx.getScaledWindowWidth() / 2, 11, 0xFFFFD84A);
+                return;
+            }
+            return;
+        }
         double dx = w.x + 0.5 - mc.player.getX();
         double dz = w.z + 0.5 - mc.player.getZ();
         int distance = (int) Math.sqrt(dx * dx + dz * dz);

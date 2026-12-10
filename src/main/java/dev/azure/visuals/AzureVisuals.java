@@ -39,6 +39,8 @@ public class AzureVisuals implements ClientModInitializer {
         KeyBinding hideKey = key("hide", GLFW.GLFW_KEY_O, category);
         KeyBinding chatKey = key("chatlog", GLFW.GLFW_KEY_Y, category);
         Tweaks.registerInventoryAnimation();
+        RecipeHints.register();
+        Capes.refresh();
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (menuKey.wasPressed()) client.setScreen(new MenuScreen());
@@ -63,12 +65,14 @@ public class AzureVisuals implements ClientModInitializer {
             Extras.tick(client);
             Effects.tick(client);
             Hud.tick(client);
+            Features.tick(client);
         });
 
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             if (!overlay) {
                 Sharing.receive(message.getString());
                 ChatLog.add(message.getString());
+                EventCoords.parse(message.getString());
             }
         });
         ClientReceiveMessageEvents.CHAT.register((message, signed, sender, params, time) ->

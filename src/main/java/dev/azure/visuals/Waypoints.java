@@ -7,6 +7,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class Waypoints {
+    static final String[] CAT_NAMES = {"Загальне", "Дім", "Шахта", "Ферма", "Портал", "Небезпека", "Івент"};
+    static final int[] CAT_COLORS = {0x38BDF8, 0x4ADE80, 0x9CA3AF, 0xFACC15, 0xC084FC, 0xEF4444, 0xFB923C};
+    static final String[] CAT_CODES = {"§b", "§a", "§7", "§e", "§d", "§c", "§6"};
+
+    static int cat(Config.Waypoint w) {
+        return Math.floorMod(w.category, CAT_NAMES.length);
+    }
+
     static String world(MinecraftClient mc) {
         if (mc.getCurrentServerEntry() != null) return mc.getCurrentServerEntry().address;
         if (mc.isInSingleplayer() && mc.getServer() != null) return mc.getServer().getSaveProperties().getLevelName();

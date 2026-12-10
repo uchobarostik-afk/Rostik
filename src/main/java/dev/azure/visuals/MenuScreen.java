@@ -16,8 +16,8 @@ import java.util.Map;
 import java.util.function.BooleanSupplier;
 
 public class MenuScreen extends Screen {
-    private static final String[] TABS = {"HUD", "Візуали", "Мітки", "Друзі", "Бінди", "Стиль", "Профілі", "Удар", "Світ", "Інфо", "Ще"};
-    private static final int W = 316, H = 260, SIDE = 70, PER_PAGE = 5;
+    private static final String[] TABS = {"HUD", "Візуали", "Мітки", "Друзі", "Бінди", "Стиль", "Профілі", "Удар", "Світ", "Інфо", "Ще", "Інше", "Плюс"};
+    private static final int W = 316, H = 280, SIDE = 70, PER_PAGE = 5;
     private static int tab = 0;
     private static final int SLIDER_OFFSET = 14, SLIDER_WIDTH = 180;
 
@@ -73,6 +73,9 @@ public class MenuScreen extends Screen {
             field(x, y, 188, "/команда", 200);
         } else if (tab == 8) {
             field(x, y, 140, "год:хв, напр. 18:30", 5);
+        } else if (tab == 11) {
+            field(x, y + 138, 226, "Адреса capes.json (https)", 300);
+            fields.get(0).setText(AzureVisuals.config.capesUrl);
         }
     }
 
@@ -132,13 +135,13 @@ public class MenuScreen extends Screen {
         text(ctx, "§lAzure", x + 10, y + 10, Theme.accent(), ease);
 
         for (int i = 0; i < TABS.length; i++) {
-            int ty = y + 24 + i * 20;
+            int ty = y + 24 + i * 18;
             int index = i;
-            boolean hover = inside(mouseX, mouseY, x + 4, ty, SIDE - 8, 18);
+            boolean hover = inside(mouseX, mouseY, x + 4, ty, SIDE - 8, 17);
             float glow = animate("tab" + i, i == tab ? 1f : hover ? 0.4f : 0f, dt);
-            if (glow > 0.02f) Theme.round(ctx, x + 6, ty, SIDE - 9, 18, 4, Theme.fade(Theme.accent(), 0.3f * glow * ease));
-            text(ctx, TABS[i], x + 10, ty + 5, i == tab ? Theme.TEXT : Theme.MUTED, ease);
-            zones.add(new Zone(x + 4, ty, SIDE - 8, 18, () -> switchTab(index)));
+            if (glow > 0.02f) Theme.round(ctx, x + 6, ty, SIDE - 9, 17, 4, Theme.fade(Theme.accent(), 0.3f * glow * ease));
+            text(ctx, TABS[i], x + 10, ty + 4, i == tab ? Theme.TEXT : Theme.MUTED, ease);
+            zones.add(new Zone(x + 4, ty, SIDE - 8, 17, () -> switchTab(index)));
         }
 
         int cx = x + SIDE + 8 + (int) ((1f - slideEase) * 14);
@@ -268,9 +271,54 @@ public class MenuScreen extends Screen {
                 toggleAt(ctx, "Голод", () -> c.hungerWarning, () -> c.hungerWarning = !c.hungerWarning, cx, ty + 60, a, dt);
                 toggleAt(ctx, "Перерва", () -> c.breakReminder, () -> c.breakReminder = !c.breakReminder, cx + 116, ty + 60, a, dt);
             }
+            case 12 -> {
+                int i = 0;
+                toggle(ctx, i++, "Радар мобів", () -> c.mapMobs, () -> c.mapMobs = !c.mapMobs, cx, a, dt);
+                toggle(ctx, i++, "Голови мобів", () -> c.mapHeads, () -> c.mapHeads = !c.mapHeads, cx, a, dt);
+                toggle(ctx, i++, "Нагад. тотем", () -> c.totemRemind, () -> c.totemRemind = !c.totemRemind, cx, a, dt);
+                toggle(ctx, i++, "Нотатки", () -> c.notesOn, () -> c.notesOn = !c.notesOn, cx, a, dt);
+                toggle(ctx, i++, "Міцність", () -> c.durabilityHud, () -> c.durabilityHud = !c.durabilityHud, cx, a, dt);
+                toggle(ctx, i++, "Планувальник", () -> c.planPin, () -> c.planPin = !c.planPin, cx, a, dt);
+                button(ctx, "Бібліотека плащів", cx, y + 98, 226, mouseX, mouseY, a, () -> client.setScreen(new CapeScreen(this)));
+                button(ctx, "Планувальник матеріалів", cx, y + 120, 226, mouseX, mouseY, a,
+                        () -> client.setScreen(new PlannerScreen(this)));
+                button(ctx, "Редагувати нотатки", cx, y + 142, 226, mouseX, mouseY, a,
+                        () -> client.setScreen(new NotesScreen(this)));
+                button(ctx, "Експорт у буфер", cx, y + 164, 110, mouseX, mouseY, a, () -> Features.export(client));
+                button(ctx, "Імпорт з буфера", cx + 116, y + 164, 110, mouseX, mouseY, a,
+                        () -> Features.importFromClipboard(client));
+                text(ctx, "Експорт: вставляй у файл чи месенджер,", cx, y + 192, Theme.MUTED, a);
+                text(ctx, "а імпорт читає JSON з буфера обміну.", cx, y + 204, Theme.MUTED, a);
+                text(ctx, "Мітки: клік по кольору — категорія.", cx, y + 216, Theme.MUTED, a);
+            }
+            case 11 -> {
+                int i = 0;
+                toggle(ctx, i++, "Зелені друзі", () -> c.friendGreen, () -> c.friendGreen = !c.friendGreen, cx, a, dt);
+                toggle(ctx, i++, "Плащі", () -> c.showCapes, () -> c.showCapes = !c.showCapes, cx, a, dt);
+                toggle(ctx, i++, "Підказки крафтів", () -> c.recipeHints, () -> c.recipeHints = !c.recipeHints, cx, a, dt);
+                toggle(ctx, i++, "Мітка з івенту", () -> c.eventCoords, () -> c.eventCoords = !c.eventCoords, cx, a, dt);
+                toggle(ctx, i++, "Менша рука", () -> c.handSmall, () -> c.handSmall = !c.handSmall, cx, a, dt);
+                button(ctx, "Світ івенту: " + EventCoords.WORLDS[Math.floorMod(c.eventDim, EventCoords.WORLDS.length)], cx, y + 98, 226,
+                        mouseX, mouseY, a, () -> c.eventDim = (c.eventDim + 1) % EventCoords.WORLDS.length);
+                button(ctx, "Анімація удару: " + SwingStyles.NAMES[Math.floorMod(c.swingStyle, SwingStyles.NAMES.length)], cx, y + 120, 226,
+                        mouseX, mouseY, a, () -> c.swingStyle = (c.swingStyle + 1) % SwingStyles.NAMES.length);
+                button(ctx, "Оновити плащі", cx, y + 142 - 0, 110, mouseX, mouseY, a, () -> {
+                    Capes.refresh();
+                    Extras.notify("Плащі оновлюються");
+                });
+                button(ctx, "Зберегти адресу", cx + 116, y + 192, 110, mouseX, mouseY, a, () -> {
+                    if (!fields.isEmpty()) c.capesUrl = fields.get(0).getText().trim();
+                    c.save();
+                    Capes.refresh();
+                    Extras.notify("Адресу збережено");
+                });
+                text(ctx, "Свій плащ: config/azurevisuals/cape.png", cx, y + 218, Theme.MUTED, a);
+                text(ctx, "Бібліотека плащів: вкладка «Плюс»", cx, y + 230, Theme.MUTED, a);
+                text(ctx, "Підказки крафтів: стрілки вгору/вниз", cx, y + 242, Theme.MUTED, a);
+            }
             case 10 -> {
                 int i = 0;
-                toggle(ctx, i++, "Гравець", () -> c.inspect, () -> c.inspect = !c.inspect, cx, a, dt);
+                toggle(ctx, i++, "Одяг у Target", () -> c.inspect, () -> c.inspect = !c.inspect, cx, a, dt);
                 toggle(ctx, i++, "Урон цифрами", () -> c.damageNumbers, () -> c.damageNumbers = !c.damageNumbers, cx, a, dt);
                 toggle(ctx, i++, "Таймери", () -> c.timers, () -> c.timers = !c.timers, cx, a, dt);
                 toggle(ctx, i++, "Згадки в чаті", () -> c.mentionAlert, () -> c.mentionAlert = !c.mentionAlert, cx, a, dt);
@@ -322,7 +370,13 @@ public class MenuScreen extends Screen {
             Config.Waypoint w = list.get(i);
             int ry = y + 54 + (i - scroll) * 20;
             Theme.round(ctx, cx, ry, 226, 18, 5, Theme.fade(Theme.CARD, a));
-            text(ctx, textRenderer.trimToWidth(w.name + " §7" + w.x + " " + w.z, 138), cx + 5, ry + 5,
+            int catColor = 0xFF000000 | Waypoints.CAT_COLORS[Waypoints.cat(w)];
+            Theme.round(ctx, cx + 4, ry + 4, 10, 10, 3, Theme.fade(catColor, a));
+            zones.add(new Zone(cx + 2, ry, 16, 18, () -> {
+                w.category = (Waypoints.cat(w) + 1) % Waypoints.CAT_NAMES.length;
+                Extras.notify("Категорія: " + Waypoints.CAT_NAMES[w.category]);
+            }));
+            text(ctx, textRenderer.trimToWidth(w.name + " §7" + w.x + " " + w.z, 124), cx + 19, ry + 5,
                     w.pinned ? 0xFFFFD84A : Theme.TEXT, a);
             link(ctx, "Йти", cx + 148, ry, mx, my, a, () -> {
                 if (w.pinned) w.pinned = false;
@@ -337,6 +391,12 @@ public class MenuScreen extends Screen {
         }
         if (Sharing.pending == null) {
             toggleAt(ctx, "Крутити карту", () -> c.mapRotate, () -> c.mapRotate = !c.mapRotate, cx, y + 138, a, dt);
+            button(ctx, "Масштаб: " + Minimap.blocks() + " бл.", cx + 116, y + 138, 110, mouseX, mouseY, a, () -> {
+                int[] steps = {40, 64, 88, 112};
+                int next = 0;
+                for (int i = 0; i < steps.length; i++) if (steps[i] == Minimap.blocks()) next = (i + 1) % steps.length;
+                c.mapBlocks = steps[next];
+            });
         }
         int ty = y + 162;
         toggleAt(ctx, "Мінікарта", () -> c.minimap, () -> c.minimap = !c.minimap, cx, ty, a, dt);
@@ -407,7 +467,7 @@ public class MenuScreen extends Screen {
         if (channel == 0) c.red = value;
         else if (channel == 1) c.green = value;
         else c.blue = value;
-        c.accent = 5;
+        c.accent = Theme.CUSTOM;
         return true;
     }
 

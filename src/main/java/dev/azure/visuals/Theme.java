@@ -4,15 +4,17 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.util.math.MathHelper;
 
 public final class Theme {
-    static final String[] NAMES = {"Блакитний", "Фіолетовий", "Рожевий", "Зелений", "Помаранчевий", "Свій (RGB)", "Веселка"};
+    static final String[] NAMES = {"Блакитний", "Фіолетовий", "Рожевий", "Зелений", "Помаранчевий", "Свій (RGB)", "Веселка", "Бірюзовий", "Червоний", "Золотий", "М'ятний"};
     private static final int[] COLORS = {0x38BDF8, 0xA78BFA, 0xF472B6, 0x4ADE80, 0xFB923C};
+    private static final int[] EXTRA = {0x2DD4BF, 0xEF4444, 0xFACC15, 0x86EFAC};
+    static final int CUSTOM = 5;
     static final int BG = 0xC00D1117;
     static final int CARD = 0xFF161B26;
     static final int TEXT = 0xFFE6EDF3;
     static final int MUTED = 0xFF8B98AD;
 
-    static final String[] MENU_NAMES = {"Темна", "Чорна", "Нічна синя", "Фіолетова", "Бордова"};
-    private static final int[] MENU_BG = {0xF50D1117, 0xF5000000, 0xF50B1530, 0xF5170F2E, 0xF51A0B16};
+    static final String[] MENU_NAMES = {"Темна", "Чорна", "Нічна синя", "Фіолетова", "Бордова", "Смарагдова", "Графіт", "Океан", "Темне золото", "Сірий туман"};
+    private static final int[] MENU_BG = {0xF50D1117, 0xF5000000, 0xF50B1530, 0xF5170F2E, 0xF51A0B16, 0xF5071A14, 0xF5202226, 0xF5061A24, 0xF5201A08, 0xF52A2D33};
 
     static int menuBg() {
         return MENU_BG[Math.floorMod(AzureVisuals.config.menuTheme, MENU_BG.length)];
@@ -22,6 +24,7 @@ public final class Theme {
         Config c = AzureVisuals.config;
         int i = Math.floorMod(c.accent, NAMES.length);
         if (i < COLORS.length) return COLORS[i];
+        if (i >= 7) return EXTRA[i - 7];
         if (i == 5) return (c.red & 255) << 16 | (c.green & 255) << 8 | (c.blue & 255);
         float hue = (System.currentTimeMillis() % 6000L) / 6000f;
         return MathHelper.hsvToRgb(hue, 0.65f, 1f) & 0xFFFFFF;

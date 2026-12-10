@@ -67,6 +67,10 @@ public final class Hud {
     private static float targetAnim;
     private static String targetName = "";
     private static float targetHp, targetMax = 20f;
+    private static LivingEntity lastShown;
+    private static boolean targetGear;
+    private static final ItemStack[] gear = {ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
+            ItemStack.EMPTY, ItemStack.EMPTY};
 
     /** Horizontal slide for an element that has just appeared. */
     private static int slide(DrawContext ctx, String id, int x) {
@@ -93,6 +97,10 @@ public final class Hud {
         }
         if (target == null) return;
         if (mc.world == null || target.isRemoved() || target.isInvisible() || --targetTicks <= 0) target = null;
+    }
+
+    static int[] placeBox(DrawContext ctx, String id, int defX, int defY, int w, int h) {
+        return place(ctx, id, defX, defY, w, h);
     }
 
     private static int[] place(DrawContext ctx, String id, int defX, int defY, int w, int h) {
@@ -175,7 +183,7 @@ public final class Hud {
                 double dz = w.z + 0.5 - mc.player.getZ();
                 double angle = Math.toDegrees(Math.atan2(-dx, dz)) - mc.player.getYaw();
                 int arrow = Math.floorMod((int) Math.round(angle / 90.0), 4);
-                lines.add(arrows[arrow] + " " + w.name + "  " + (int) Math.sqrt(dx * dx + dz * dz) + " м");
+                lines.add(Waypoints.CAT_CODES[Waypoints.cat(w)] + arrows[arrow] + " " + w.name + "§r  " + (int) Math.sqrt(dx * dx + dz * dz) + " м");
                 if (lines.size() == 6) break;
             }
             if (lines.isEmpty() && editing) lines.add("Мітки");
@@ -233,40 +241,50 @@ public final class Hud {
             }
         }
         if (c.targetHud) {
-            boolean visible = target != null || editing;
-            if (target != null) {
-                targetName = target.getName().getString();
-                targetHp = target.getHealth();
-                targetMax = target.getMaxHealth();
-            } else if (editing) {
-                targetName = "Target HUD";
-                targetHp = targetMax = 20f;
+            LivingEntity shown = target;
+            if (shown == null && c.inspect && mc.targetedEntity instanceof PlayerEntity p && !p.isInvisible()) shown = p;
+            if (shown == null && editing) shown = mc.player;
+            boolean visible = shown != null;
+            if (shown != null) {
+                targetName = shown.getName().getString();
+                targetHp = shown.getHealth();
+                targetMax = shown.getMaxHealth();
+                EquipmentSlot[] order = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET,
+                        EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND};
+                targetGear = false;
+                for (int i = 0; i < order.length; i++) {
+                    gear[i] = shown.getEquippedStack(order[i]).copy();
+                    targetGear |= !gear[i].isEmpty();
+                }
+                if (editing) targetGear = true;
+                if (shown != lastShown) shownHealth = targetHp / Math.max(1f, targetMax);
+                lastShown = shown;
             }
             float goal = visible ? 1f : 0f;
             targetAnim = c.animations ? targetAnim + (goal - targetAnim) * Math.min(1f, frameTime * 12f) : goal;
             if (targetAnim > 0.05f) {
-                int[] b = place(ctx, "target", sw / 2 + 20, sh / 2 + 20, 140, 36);
+                int boxH = c.inspect && targetGear ? 58 : 36;
+                int[] b = place(ctx, "target", sw / 2 + 20, sh / 2 + 20, 140, boxH);
                 float health = Math.max(0f, Math.min(1f, targetHp / targetMax));
                 shownHealth += (health - shownHealth) * Math.min(1f, frameTime * 8f);
-                float a = targetAnim;
+                float al = targetAnim;
                 int x = b[0];
-                int y = b[1] + (int) ((1f - a) * 12);
-                Theme.round(ctx, x, y, 140, 36, 5, Theme.fade(Theme.BG, a));
-                ctx.drawText(font, font.trimToWidth(targetName, 128), x + 8, y + 6, Theme.fade(Theme.TEXT, a), true);
-                ctx.drawText(font, String.format("HP %.1f", targetHp), x + 8, y + 17, Theme.fade(Theme.accent(), a), true);
-                ctx.fill(x + 8, y + 28, x + 132, y + 32, Theme.fade(0xFF273244, a));
-                ctx.fill(x + 8, y + 28, x + 8 + (int) (124 * shownHealth), y + 32, Theme.fade(Theme.accent(), a));
+                int y = b[1] + (int) ((1f - al) * 12);
+                Theme.round(ctx, x, y, 140, boxH, 5, Theme.fade(Theme.BG, al));
+                String hp = String.format("%.1f HP", targetHp);
+                ctx.drawText(font, font.trimToWidth(targetName, 138 - font.getWidth(hp) - 8), x + 8, y + 6,
+                        Theme.fade(Theme.TEXT, al), true);
+                ctx.drawText(font, hp, x + 132 - font.getWidth(hp), y + 6, Theme.fade(Theme.accent(), al), true);
+                ctx.fill(x + 8, y + 19, x + 132, y + 23, Theme.fade(0xFF273244, al));
+                ctx.fill(x + 8, y + 19, x + 8 + (int) (124 * shownHealth), y + 23, Theme.fade(Theme.accent(), al));
+                if (c.inspect && targetGear) {
+                    for (int i = 0; i < gear.length; i++) {
+                        int gx = x + 6 + i * 22;
+                        ctx.fill(gx - 1, y + 29, gx + 17, y + 47, Theme.fade(0x30FFFFFF, al));
+                        ctx.drawItem(gear[i], gx, y + 30);
+                    }
+                }
             }
-        }
-        PlayerEntity who = mc.targetedEntity instanceof PlayerEntity p && !p.isInvisible() ? p : (editing ? mc.player : null);
-        if (c.inspect && who != null) {
-            int[] b = place(ctx, "inspect", sw / 2 + 20, sh / 2 + 62, 140, 40);
-            Theme.round(ctx, b[0], b[1], 140, 40, 5, Theme.BG);
-            ctx.drawText(font, font.trimToWidth(who.getName().getString(), 128), b[0] + 8, b[1] + 4, Theme.TEXT, true);
-            ItemStack[] gear = {who.getEquippedStack(EquipmentSlot.HEAD), who.getEquippedStack(EquipmentSlot.CHEST),
-                    who.getEquippedStack(EquipmentSlot.LEGS), who.getEquippedStack(EquipmentSlot.FEET),
-                    who.getMainHandStack(), who.getOffHandStack()};
-            for (int i = 0; i < gear.length; i++) ctx.drawItem(gear[i], b[0] + 6 + i * 22, b[1] + 20);
         }
         if (c.timers) {
             List<Integer> active = new ArrayList<>();
@@ -293,6 +311,8 @@ public final class Hud {
             int[] b = place(ctx, "overlay", sw - size[0] - 8, sh - size[1] - 40, size[0], size[1]);
             Overlay.draw(ctx, b[0], b[1]);
         }
+        Features.render(ctx, mc, editing);
+        Planner.render(ctx, mc, editing);
         DamageNumbers.render(ctx, mc);
         HitParticles.render(ctx, mc);
         Info.bars(ctx, mc);
