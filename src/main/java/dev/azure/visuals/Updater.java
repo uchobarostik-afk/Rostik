@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 /** Quietly compares the build number with the one in the GitHub repository. */
 final class Updater {
     /** Raise with every release. The repository copy of this file is compared with the installed one. */
-    static final int BUILD = 13;
+    static final int BUILD = 14;
     private static final String SOURCE =
             "https://raw.githubusercontent.com/uchobarostik-afk/Rostik/main/src/main/java/dev/azure/visuals/Updater.java";
     static volatile int remote = -1;
@@ -40,6 +40,8 @@ final class Updater {
 
     /** Called from the client tick; says it once per game start. */
     static void tick() {
+        net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
+        if (mc.player == null || mc.world == null) return;
         if (!told && remote > BUILD) {
             told = true;
             Extras.notify("Є нова версія Azure Visuals (збірка " + remote + ")");
