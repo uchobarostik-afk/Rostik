@@ -102,7 +102,6 @@ public class AzureVisuals implements ClientModInitializer {
         });
 
         ClientReceiveMessageEvents.MODIFY_GAME.register((message, overlay) -> overlay ? message : ChatFx.modify(message));
-        ClientReceiveMessageEvents.MODIFY_CHAT.register((message, signed, sender, params, time) -> ChatFx.modify(message));
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             if (!overlay) {
                 Sharing.receive(message.getString());
