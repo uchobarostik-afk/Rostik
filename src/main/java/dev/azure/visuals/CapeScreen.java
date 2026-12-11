@@ -7,6 +7,9 @@ import net.minecraft.util.Identifier;
 
 /** Library of capes built into the mod. */
 class CapeScreen extends PanelScreen {
+    private static final int PAGE = 12;
+    private int page;
+
     CapeScreen(Screen parent) {
         super("Бібліотека плащів", parent);
     }
@@ -15,9 +18,12 @@ class CapeScreen extends PanelScreen {
     void draw(DrawContext ctx, int mx, int my) {
         Config c = AzureVisuals.config;
         int cols = 6;
-        for (int i = 0; i < Capes.LIBRARY.length; i++) {
-            int x = px() + 12 + (i % cols) * 46;
-            int y = py() + 32 + (i / cols) * 62;
+        int pages = (Capes.LIBRARY.length + PAGE - 1) / PAGE;
+        page = Math.max(0, Math.min(page, pages - 1));
+        for (int n = 0; n < PAGE && page * PAGE + n < Capes.LIBRARY.length; n++) {
+            int i = page * PAGE + n;
+            int x = px() + 12 + (n % cols) * 46;
+            int y = py() + 32 + (n / cols) * 62;
             boolean chosen = Capes.LIBRARY[i].equals(c.capeChoice);
             boolean hover = mx >= x && mx < x + 42 && my >= y && my < y + 58;
             Theme.round(ctx, x, y, 42, 58, 5, chosen ? Theme.fade(Theme.accent(), 0.45f) : hover ? 0xFF1F2736 : Theme.CARD);
@@ -32,6 +38,10 @@ class CapeScreen extends PanelScreen {
                 Extras.notify("Плащ обрано: " + name);
             });
         }
+        button(ctx, "‹", px() + 232, py() + 158, 20, mx, my, () -> page = Math.max(0, page - 1));
+        label(ctx, (page + 1) + "/" + pages, px() + 255, py() + 163, Theme.TEXT);
+        button(ctx, "›", px() + 274, py() + 158, 20, mx, my, () -> page = Math.min(pages - 1, page + 1));
+        button(ctx, "Редактор", px() + 232, py() + 178, 58, mx, my, () -> client.setScreen(new CapeEditorScreen(this)));
         button(ctx, "Без плаща", px() + 12, py() + 198, 70, mx, my, () -> {
             c.capeChoice = "";
             c.save();

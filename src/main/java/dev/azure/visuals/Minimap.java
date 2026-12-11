@@ -55,7 +55,7 @@ public final class Minimap {
     }
 
     private static void drawMobs(DrawContext ctx, MinecraftClient mc, float cx, float cy, float pixelsPerBlock,
-                                 double cos, double sin, float limit) {
+                                 double cos, double sin, float limit, int shape) {
         Config c = AzureVisuals.config;
         scanMobs(mc, blocks() * 0.6);
         for (net.minecraft.entity.mob.MobEntity e : MOBS) {
@@ -63,7 +63,7 @@ public final class Minimap {
             double dz = (e.getZ() - mc.player.getZ()) * pixelsPerBlock;
             double sx = dx * cos - dz * sin;
             double sy = dx * sin + dz * cos;
-            if (sx * sx + sy * sy > limit * limit) continue;
+            if (!insideShape(sx, sy, limit, shape)) continue;
             int px = Math.round((float) (cx + sx));
             int py = Math.round((float) (cy + sy));
             Identifier face = null;
@@ -91,6 +91,7 @@ public final class Minimap {
     private static final int[] ALPHA = new int[OUT * OUT];
     private static NativeImageBackedTexture map;
     private static boolean dots, masked, dirty;
+    private static int maskShape;
     private static int row, scanX, scanZ, frontX, frontZ, ticks;
     private static double composedX = 1e9, composedZ = 1e9;
     private static World scanned;
@@ -106,7 +107,7 @@ public final class Minimap {
         scan(mc);
         if (!ready || ++ticks % 3 != 0) return;
         double moved = Math.abs(mc.player.getX() - composedX) + Math.abs(mc.player.getZ() - composedZ);
-        if (blocks() != lastBlocks) dirty = true;
+        if (blocks() != lastBlocks || maskShape != AzureVisuals.config.mapShape) dirty = true;
         if (dirty || moved >= 0.3) compose(mc);
     }
 
@@ -218,14 +219,20 @@ public final class Minimap {
                 int i = py * OUT + px;
                 OFF_X[i] = dx;
                 OFF_Y[i] = dy;
-                ALPHA[i] = distance < radius ? (int) (255 * Math.min(1f, (radius - distance) / 1.5f)) : 0;
+                int shape = AzureVisuals.config.mapShape;
+                if (shape == 1) ALPHA[i] = 255;
+                else if (shape == 2) {
+                    float edge = radius - (Math.abs(dx) + Math.abs(dy));
+                    ALPHA[i] = edge > 0 ? (int) (255 * Math.min(1f, edge / 1.5f)) : 0;
+                } else ALPHA[i] = distance < radius ? (int) (255 * Math.min(1f, (radius - distance) / 1.5f)) : 0;
             }
         }
+        maskShape = AzureVisuals.config.mapShape;
         masked = true;
     }
 
     private static void compose(MinecraftClient mc) {
-        if (!masked) buildMask();
+        if (!masked || maskShape != AzureVisuals.config.mapShape) buildMask();
         if (map == null) {
             map = new NativeImageBackedTexture("azurevisuals_minimap", OUT, OUT, true);
             mc.getTextureManager().registerTexture(MAP, map);
@@ -292,7 +299,23 @@ public final class Minimap {
         ctx.getMatrices().popMatrix();
     }
 
+    static final int[] FRAME_COLORS = {0, 0xFFFFFFFF, 0xFF000000, 0xFFFFC400, 0xFFEF4444};
+    static final String[] SHAPE_NAMES = {"Коло", "Квадрат", "Ромб"};
+    static final String[] FRAME_NAMES = {"Акцент", "Білий", "Чорний", "Золотий", "Червоний"};
+
     static void render(DrawContext ctx, MinecraftClient mc, int x, int y) {
+        render(ctx, mc, x, y, VIEW);
+    }
+
+    private static boolean insideShape(double sx, double sy, float r, int shape) {
+        if (shape == 1) return Math.abs(sx) <= r && Math.abs(sy) <= r;
+        if (shape == 2) return Math.abs(sx) + Math.abs(sy) <= r;
+        return sx * sx + sy * sy <= r * r;
+    }
+
+    static void render(DrawContext ctx, MinecraftClient mc, int x, int y, int VIEW) {
+        if (!ready) return;
+        int shape = AzureVisuals.config.mapShape;
         if (!dots) {
             createDot(mc, ME, 0x2F80FF, true);
             createDot(mc, PIN, 0xFFC400, false);
@@ -306,7 +329,7 @@ public final class Minimap {
         }
         float cx = x + VIEW / 2f;
         float cy = y + VIEW / 2f;
-        boolean rotate = AzureVisuals.config.mapRotate;
+        boolean rotate = AzureVisuals.config.mapRotate && shape == 0;
         float yaw = mc.player.getYaw();
         // turns the north-up picture so that the view direction points up
         float angle = rotate ? (float) Math.toRadians(180f - yaw) : 0f;
@@ -316,26 +339,44 @@ public final class Minimap {
         if (ready && map != null) image(ctx, MAP, cx, cy, angle, VIEW, OUT);
         else Theme.round(ctx, x, y, VIEW, VIEW, VIEW / 2, DARK);
 
-        int ring = Theme.accent();
-        for (int i = 0; i < 96; i++) {
-            double a = Math.PI * 2 * i / 96;
-            int px = Math.round((float) (cx + Math.cos(a) * (VIEW / 2f - 1)));
-            int py = Math.round((float) (cy + Math.sin(a) * (VIEW / 2f - 1)));
-            ctx.fill(px - 1, py - 1, px + 1, py + 1, ring);
+        int frame = Math.floorMod(AzureVisuals.config.mapFrame, FRAME_COLORS.length);
+        int ring = frame == 0 ? Theme.accent() : FRAME_COLORS[frame];
+        float half = VIEW / 2f;
+        if (shape == 1) {
+            ctx.fill(x, y, x + VIEW, y + 2, ring);
+            ctx.fill(x, y + VIEW - 2, x + VIEW, y + VIEW, ring);
+            ctx.fill(x, y, x + 2, y + VIEW, ring);
+            ctx.fill(x + VIEW - 2, y, x + VIEW, y + VIEW, ring);
+        } else if (shape == 2) {
+            for (int i = 0; i < VIEW; i++) {
+                float t = i / (float) VIEW * 2f - 1f;
+                int off = Math.round((1f - Math.abs(t)) * half);
+                int px = Math.round(cx - half + i);
+                ctx.fill(px, Math.round(cy) - off - 1, px + 1, Math.round(cy) - off + 1, ring);
+                ctx.fill(px, Math.round(cy) + off - 1, px + 1, Math.round(cy) + off + 1, ring);
+            }
+        } else {
+            for (int i = 0; i < 96; i++) {
+                double a = Math.PI * 2 * i / 96;
+                int px = Math.round((float) (cx + Math.cos(a) * (VIEW / 2f - 1)));
+                int py = Math.round((float) (cy + Math.sin(a) * (VIEW / 2f - 1)));
+                ctx.fill(px - 1, py - 1, px + 1, py + 1, ring);
+            }
         }
 
         float pixelsPerBlock = VIEW / (float) blocks();
         float limit = VIEW / 2f - 6;
-        if (AzureVisuals.config.mapMobs) drawMobs(ctx, mc, cx, cy, pixelsPerBlock, cos, sin, VIEW / 2f - 8);
+        if (AzureVisuals.config.mapMobs) drawMobs(ctx, mc, cx, cy, pixelsPerBlock, cos, sin, VIEW / 2f - 8, shape);
         for (Config.Waypoint w : Waypoints.here(mc)) {
             double dx = (w.x + 0.5 - mc.player.getX()) * pixelsPerBlock;
             double dz = (w.z + 0.5 - mc.player.getZ()) * pixelsPerBlock;
             double sx = dx * cos - dz * sin;
             double sy = dx * sin + dz * cos;
-            double length = Math.sqrt(sx * sx + sy * sy);
-            if (length > limit) {
-                sx *= limit / length;
-                sy *= limit / length;
+            if (!insideShape(sx, sy, limit, shape)) {
+                double scale = 1.0;
+                for (int k = 0; k < 12 && !insideShape(sx * scale, sy * scale, limit, shape); k++) scale *= 0.93;
+                sx *= scale;
+                sy *= scale;
             }
             image(ctx, w.pinned ? PIN : CAT_DOTS[Waypoints.cat(w)], (float) (cx + sx), (float) (cy + sy), 0f, w.pinned ? 8 : 6, 64);
         }

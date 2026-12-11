@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.function.BooleanSupplier;
 
 public class MenuScreen extends Screen {
-    private static final String[] TABS = {"HUD", "Візуали", "Мітки", "Друзі", "Бінди", "Стиль", "Профілі", "Удар", "Світ", "Інфо", "Ще", "Інше", "Плюс", "Утиліти"};
+    private static final String[] TABS = {"HUD", "Візуали", "Мітки", "Друзі", "Бінди", "Стиль", "Профілі", "Удар", "Світ", "Інфо", "Ще", "Інше", "Плюс", "Утиліти", "Вигляд"};
     private static final int W = 316, H = 280, SIDE = 70, PER_PAGE = 5;
     private static int tab = 0;
     private static final int SLIDER_OFFSET = 14, SLIDER_WIDTH = 180;
@@ -29,6 +29,8 @@ public class MenuScreen extends Screen {
 
     private final List<Zone> zones = new ArrayList<>();
     private final List<TextFieldWidget> fields = new ArrayList<>();
+    private TextFieldWidget searchField;
+    private static String searchText = "";
     private final Map<String, Float> knobs = new HashMap<>();
 
     private float open = 0f;
@@ -79,6 +81,48 @@ public class MenuScreen extends Screen {
             field(x, y + 138, 226, "Адреса capes.json (https)", 300);
             fields.get(0).setText(AzureVisuals.config.capesUrl);
         }
+        makeSearch();
+    }
+
+    private void makeSearch() {
+        searchField = new TextFieldWidget(textRenderer, Math.round((left() + W - 124) * uiScale()),
+                Math.round((top() + 7) * uiScale()), Math.round(112 * uiScale()), Math.round(16 * uiScale()), Text.literal("Пошук"));
+        searchField.setMaxLength(24);
+        searchField.setPlaceholder(Text.literal("§8Пошук функцій"));
+        searchField.setText(searchText);
+        searchField.setChangedListener(t -> searchText = t);
+        searchField.visible = false;
+        addDrawableChild(searchField);
+    }
+
+    private static boolean flag(String name) {
+        try {
+            return Config.class.getField(name).getBoolean(AzureVisuals.config);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static void flip(String name) {
+        try {
+            java.lang.reflect.Field f = Config.class.getField(name);
+            f.setBoolean(AzureVisuals.config, !f.getBoolean(AzureVisuals.config));
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void searchResults(DrawContext ctx, int cx, int y, float a, float dt) {
+        String q = searchText.trim().toLowerCase();
+        int shown = 0;
+        for (String[] item : SearchIndex.ITEMS) {
+            if (!item[0].toLowerCase().contains(q)) continue;
+            if (shown >= 20) break;
+            String field = item[1];
+            toggleAt(ctx, item[0], () -> flag(field), () -> flip(field), cx + (shown % 2) * 116, y + 28 + (shown / 2) * 22, a, dt);
+            shown++;
+        }
+        if (shown == 0) text(ctx, "Нічого не знайдено", cx, y + 34, Theme.MUTED, a);
+        else text(ctx, "Знайдено: " + shown, cx, y + 28 + ((shown + 1) / 2) * 22 + 4, Theme.MUTED, a);
     }
 
     private void field(int x, int y, int w, String hint, int max) {
@@ -113,18 +157,23 @@ public class MenuScreen extends Screen {
         float ease = 1f - (float) Math.pow(1f - open, 3);
         float slideEase = 1f - (float) Math.pow(1f - slide, 3);
         boolean ready = open >= 1f && !closing;
-        for (TextFieldWidget f : fields) f.visible = ready;
+        boolean searching = !searchText.isBlank();
+        for (TextFieldWidget f : fields) f.visible = ready && !searching;
+        if (searchField != null) searchField.visible = ready;
 
         ctx.fill(0, 0, width, height, Theme.fade(0x90000000, ease));
         zones.clear();
 
-        float scale = 0.85f + 0.15f * ease;
+        int style = AzureVisuals.config.menuAnim;
+        float scale = style == 2 ? 0.5f + 0.5f * ease : style == 3 ? 1f : 0.85f + 0.15f * ease;
+        float offsetX = style == 1 ? (1f - ease) * -90f : 0f;
+        float offsetY = style == 0 ? (1f - ease) * 20f : 0f;
         float lw = width / ui;
         float lh = height / ui;
         ctx.getMatrices().pushMatrix();
         ctx.getMatrices().scale(ui, ui);
         ctx.getMatrices().pushMatrix();
-        ctx.getMatrices().translate(lw / 2f, lh / 2f + (1f - ease) * 20f);
+        ctx.getMatrices().translate(lw / 2f + offsetX, lh / 2f + offsetY);
         ctx.getMatrices().scale(scale, scale);
         ctx.getMatrices().translate(-lw / 2f, -lh / 2f);
 
@@ -137,13 +186,13 @@ public class MenuScreen extends Screen {
         text(ctx, "§lAzure", x + 10, y + 10, Theme.accent(), ease);
 
         for (int i = 0; i < TABS.length; i++) {
-            int ty = y + 24 + i * 18;
+            int ty = y + 24 + i * 17;
             int index = i;
-            boolean hover = inside(mouseX, mouseY, x + 4, ty, SIDE - 8, 17);
+            boolean hover = inside(mouseX, mouseY, x + 4, ty, SIDE - 8, 16);
             float glow = animate("tab" + i, i == tab ? 1f : hover ? 0.4f : 0f, dt);
-            if (glow > 0.02f) Theme.round(ctx, x + 6, ty, SIDE - 9, 17, 4, Theme.fade(Theme.accent(), 0.3f * glow * ease));
+            if (glow > 0.02f) Theme.round(ctx, x + 6, ty, SIDE - 9, 16, 4, Theme.fade(Theme.accent(), 0.3f * glow * ease));
             text(ctx, TABS[i], x + 10, ty + 4, i == tab ? Theme.TEXT : Theme.MUTED, ease);
-            zones.add(new Zone(x + 4, ty, SIDE - 8, 17, () -> switchTab(index)));
+            zones.add(new Zone(x + 4, ty, SIDE - 8, 16, () -> switchTab(index)));
         }
 
         int cx = x + SIDE + 8 + (int) ((1f - slideEase) * 14);
@@ -152,7 +201,9 @@ public class MenuScreen extends Screen {
         text(ctx, TABS[tab], cx, cy, Theme.TEXT, a);
 
         Config c = AzureVisuals.config;
-        switch (tab) {
+        if (searching) {
+            searchResults(ctx, cx, y, a, dt);
+        } else switch (tab) {
             case 0 -> {
                 int i = 0;
                 toggle(ctx, i++, "Watermark", () -> c.watermark, () -> c.watermark = !c.watermark, cx, a, dt);
@@ -272,6 +323,33 @@ public class MenuScreen extends Screen {
                 toggleAt(ctx, "Інв. повний", () -> c.fullWarning, () -> c.fullWarning = !c.fullWarning, cx + 116, ty + 40, a, dt);
                 toggleAt(ctx, "Голод", () -> c.hungerWarning, () -> c.hungerWarning = !c.hungerWarning, cx, ty + 60, a, dt);
                 toggleAt(ctx, "Перерва", () -> c.breakReminder, () -> c.breakReminder = !c.breakReminder, cx + 116, ty + 60, a, dt);
+            }
+            case 14 -> {
+                toggle(ctx, 0, "Міцність хотбар", () -> c.hotbarWarn, () -> c.hotbarWarn = !c.hotbarWarn, cx, a, dt);
+                toggle(ctx, 1, "Підсвітка чату", () -> c.chatHighlight, () -> c.chatHighlight = !c.chatHighlight, cx, a, dt);
+                button(ctx, "Форма: " + Minimap.SHAPE_NAMES[Math.floorMod(c.mapShape, 3)], cx, y + 54, 110, mouseX, mouseY, a,
+                        () -> c.mapShape = (c.mapShape + 1) % 3);
+                button(ctx, "Рамка: " + Minimap.FRAME_NAMES[Math.floorMod(c.mapFrame, 5)], cx + 116, y + 54, 110, mouseX, mouseY, a,
+                        () -> c.mapFrame = (c.mapFrame + 1) % 5);
+                String[] anims = {"Зсув і масштаб", "З боку", "Збільшення", "Затухання"};
+                button(ctx, "Відкриття меню: " + anims[Math.floorMod(c.menuAnim, 4)], cx, y + 76, 226, mouseX, mouseY, a,
+                        () -> c.menuAnim = (c.menuAnim + 1) % 4);
+                button(ctx, "Редактор плаща", cx, y + 98, 110, mouseX, mouseY, a, () -> client.setScreen(new CapeEditorScreen(this)));
+                button(ctx, "Повна карта (M)", cx + 116, y + 98, 110, mouseX, mouseY, a, () -> client.setScreen(new FullMapScreen()));
+                text(ctx, "Розкладки HUD (клавіша L перемикає)", cx, y + 126, Theme.MUTED, a);
+                for (int i = 1; i <= 3; i++) {
+                    String slot = String.valueOf(i);
+                    button(ctx, "Зберегти " + slot, cx + (i - 1) * 76, y + 138, 72, mouseX, mouseY, a, () -> {
+                        c.saveLayout(slot);
+                        Extras.notify("Розкладку " + slot + " збережено");
+                    });
+                    button(ctx, "Розкладка " + slot, cx + (i - 1) * 76, y + 160, 72, mouseX, mouseY, a,
+                            () -> Extras.notify(c.loadLayout(slot) ? "Розкладку " + slot + " увімкнено" : "Розкладка порожня"));
+                }
+                button(ctx, "Відновити налаштування з копії", cx, y + 186, 226, mouseX, mouseY, a, () -> Backup.restore(client));
+                text(ctx, "Копії: config/azurevisuals/backups", cx, y + 210, Theme.MUTED, a);
+                button(ctx, "Моди для FPS…", cx, y + 224, 110, mouseX, mouseY, a, () -> client.setScreen(new FpsModsScreen(this)));
+                toggleAt(ctx, "Питати при старті", () -> c.fpsPrompt, () -> c.fpsPrompt = !c.fpsPrompt, cx + 116, y + 224, a, dt);
             }
             case 13 -> {
                 int i = 0;
@@ -561,6 +639,7 @@ public class MenuScreen extends Screen {
     private void switchTab(int index) {
         if (tab == index) return;
         tab = index;
+        searchText = "";
         scroll = 0;
         slide = 0f;
         waitingKey = false;

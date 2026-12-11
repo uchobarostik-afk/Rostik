@@ -19,6 +19,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 public class AzureVisuals implements ClientModInitializer {
+    private static boolean fpsAsked;
     public static Config config;
 
     private final Set<Integer> heldKeys = new HashSet<>();
@@ -27,6 +28,7 @@ public class AzureVisuals implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         config = Config.load();
+        Backup.run();
 
         KeyBinding.Category category = KeyBinding.Category.create(Identifier.of("azurevisuals", "main"));
         KeyBinding menuKey = key("menu", GLFW.GLFW_KEY_RIGHT_SHIFT, category);
@@ -38,11 +40,21 @@ public class AzureVisuals implements ClientModInitializer {
         KeyBinding copyKey = key("copy", GLFW.GLFW_KEY_J, category);
         KeyBinding hideKey = key("hide", GLFW.GLFW_KEY_O, category);
         KeyBinding chatKey = key("chatlog", GLFW.GLFW_KEY_Y, category);
+        KeyBinding mapKey = key("fullmap", GLFW.GLFW_KEY_M, category);
+        KeyBinding layoutKey = key("layout", GLFW.GLFW_KEY_L, category);
+        KeyBinding portalKey = key("portal", GLFW.GLFW_KEY_V, category);
         KeyBinding quickKey = key("quick", GLFW.GLFW_KEY_RIGHT_CONTROL, category);
         Tweaks.registerInventoryAnimation();
         RecipeHints.register();
         Capes.refresh();
         Updater.check();
+        net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
+            if (screen instanceof net.minecraft.client.gui.screen.TitleScreen && !fpsAsked && config.fpsPrompt
+                    && FpsModsScreen.anyMissing()) {
+                fpsAsked = true;
+                client.execute(() -> client.setScreen(new FpsModsScreen(screen)));
+            }
+        });
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (menuKey.wasPressed()) client.setScreen(new MenuScreen());
@@ -63,6 +75,21 @@ public class AzureVisuals implements ClientModInitializer {
                 if (client.currentScreen == null) client.setScreen(new QuickScreen());
             }
             More.tick(client);
+            while (mapKey.wasPressed()) {
+                if (client.currentScreen == null && client.player != null) client.setScreen(new FullMapScreen());
+            }
+            while (portalKey.wasPressed()) More.portal(client);
+            while (layoutKey.wasPressed()) {
+                for (int i = 1; i <= 3; i++) {
+                    String slot = String.valueOf((config.layoutSlot + i - 1) % 3 + 1);
+                    if (config.layouts.containsKey(slot)) {
+                        config.layoutSlot = Integer.parseInt(slot);
+                        config.loadLayout(slot);
+                        Extras.notify("Розкладка " + slot);
+                        break;
+                    }
+                }
+            }
             DamageNumbers.tick();
             Tweaks.tick(client);
             Info.tick(client);
@@ -74,6 +101,8 @@ public class AzureVisuals implements ClientModInitializer {
             Features.tick(client);
         });
 
+        ClientReceiveMessageEvents.MODIFY_GAME.register((message, overlay) -> overlay ? message : ChatFx.modify(message));
+        ClientReceiveMessageEvents.MODIFY_CHAT.register((message, signed, sender, params, time) -> ChatFx.modify(message));
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             if (!overlay) {
                 Sharing.receive(message.getString());

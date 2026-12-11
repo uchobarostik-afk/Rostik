@@ -35,6 +35,28 @@ public final class More {
     private static int attackedAge;
     private static boolean wasDead;
     private static float sprint = 1f;
+    private static String[] portalLines;
+    private static long portalUntil;
+    private static final boolean[] WARNED = new boolean[9];
+    private static final boolean[] LOW = new boolean[9];
+
+    static void portal(MinecraftClient mc) {
+        if (mc.player == null || mc.world == null) return;
+        int x = mc.player.getBlockX();
+        int y = mc.player.getBlockY();
+        int z = mc.player.getBlockZ();
+        var key = mc.world.getRegistryKey();
+        if (key == net.minecraft.world.World.OVERWORLD) {
+            portalLines = new String[]{"Верхній світ → Незер", "Портал там: " + Math.floorDiv(x, 8) + " " + y + " " + Math.floorDiv(z, 8),
+                    "Шукай у радіусі 16 блоків"};
+        } else if (key == net.minecraft.world.World.NETHER) {
+            portalLines = new String[]{"Незер → Верхній світ", "Портал там: " + x * 8 + " " + y + " " + z * 8,
+                    "Шукай у радіусі 128 блоків"};
+        } else {
+            portalLines = new String[]{"Тут немає порталів між світами"};
+        }
+        portalUntil = System.currentTimeMillis() + 8000;
+    }
 
     static void attacked(LivingEntity entity) {
         attacked = entity;
@@ -82,6 +104,20 @@ public final class More {
             wasDead = dead;
         }
 
+        if (ticks % 20 == 0 && c.hotbarWarn) {
+            for (int slot = 0; slot < 9; slot++) {
+                ItemStack stack = mc.player.getInventory().getStack(slot);
+                boolean low = stack.isDamageable() && stack.getMaxDamage() > 0
+                        && (stack.getMaxDamage() - stack.getDamage()) / (float) stack.getMaxDamage() <= 0.1f;
+                LOW[slot] = low;
+                if (low && !WARNED[slot]) {
+                    WARNED[slot] = true;
+                    Extras.notify(stack.getName().getString() + ": мало міцності");
+                } else if (!low) {
+                    WARNED[slot] = false;
+                }
+            }
+        }
         if (ticks % 10 == 0) {
             if (c.speedGraph) {
                 PlayerListEntry entry = mc.getNetworkHandler() == null ? null
@@ -123,6 +159,18 @@ public final class More {
             }
             if (lines.isEmpty()) lines.add("Таймери");
             box(ctx, font, "usertimers", 6, sh / 2 + 30, lines, 0xFFFFD84A);
+        }
+
+        if (portalLines != null && System.currentTimeMillis() < portalUntil) {
+            java.util.List<String> lines = java.util.Arrays.asList(portalLines);
+            box(ctx, font, "portal", ctx.getScaledWindowWidth() / 2 - 70, 40, lines, 0xFFC084FC);
+        }
+
+        if (c.hotbarWarn && mc.player != null && (System.currentTimeMillis() / 400) % 2 == 0) {
+            int left = ctx.getScaledWindowWidth() / 2 - 90;
+            for (int slot = 0; slot < 9; slot++) {
+                if (LOW[slot]) ctx.drawText(font, "!", left + slot * 20 + 8, sh - 38, 0xFFFF5555, true);
+            }
         }
 
         if (c.killStats) {

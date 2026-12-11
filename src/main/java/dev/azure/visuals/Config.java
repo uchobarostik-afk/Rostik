@@ -46,6 +46,10 @@ public class Config {
     public int planCount = 1;
     public boolean updateCheck = true, nickMarks = true, userTimers = false, pickupLog = false, killStats = false;
     public boolean speedGraph = false, sprintFov = false;
+    public int mapShape = 0, mapFrame = 0, menuAnim = 0, layoutSlot = 0, lastBuild = 0;
+    public boolean fpsPrompt = true;
+    public boolean hotbarWarn = true, chatHighlight = false;
+    public Map<String, Layout> layouts = new HashMap<>();
     public int notifySound = 0, notifyVolume = 60, capeAnim = 0;
     public List<String> enemies = new ArrayList<>(), staff = new ArrayList<>();
     public String[] noteLines = new String[6];
@@ -68,6 +72,29 @@ public class Config {
         public int x, y, z;
         public boolean pinned;
         public int category;
+    }
+
+    public static class Layout {
+        public Map<String, int[]> pos = new HashMap<>();
+        public Map<String, Boolean> toggles = new HashMap<>();
+    }
+
+    public void saveLayout(String slot) {
+        Layout l = new Layout();
+        for (Map.Entry<String, int[]> e : positions.entrySet()) l.pos.put(e.getKey(), e.getValue().clone());
+        l.toggles = toggles();
+        layouts.put(slot, l);
+        save();
+    }
+
+    public boolean loadLayout(String slot) {
+        Layout l = layouts.get(slot);
+        if (l == null) return false;
+        positions = new HashMap<>();
+        for (Map.Entry<String, int[]> e : l.pos.entrySet()) positions.put(e.getKey(), e.getValue().clone());
+        apply(l.toggles);
+        save();
+        return true;
     }
 
     public static class Bind {

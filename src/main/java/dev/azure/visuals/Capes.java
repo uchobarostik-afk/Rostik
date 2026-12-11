@@ -31,9 +31,11 @@ public final class Capes {
     private static final int LIMIT = 256 * 1024;
     /** Capes that are built into the mod. Players can be mapped to them by name in capes.json. */
     public static final String[] LIBRARY = {"azure", "midnight", "sunset", "aurora", "forest", "ember",
-            "sakura", "ocean", "royal", "mono", "neon", "gold"};
+            "sakura", "ocean", "royal", "mono", "neon", "gold", "newyear", "snow", "halloween", "ghost", "valentine",
+            "spring", "autumn", "frost"};
     public static final String[] LIBRARY_NAMES = {"Азур", "Північ", "Захід сонця", "Північне сяйво", "Ліс", "Жар",
-            "Сакура", "Океан", "Королівський", "Моно", "Неон", "Золото"};
+            "Сакура", "Океан", "Королівський", "Моно", "Неон", "Золото", "Новий рік", "Сніг", "Геловін", "Привид", "Валентин",
+            "Весна", "Осінь", "Іній"};
     private static final Map<String, String> CHOICES = new ConcurrentHashMap<>();
 
     private static final Map<String, int[]> BASE = new ConcurrentHashMap<>();
@@ -96,6 +98,30 @@ public final class Capes {
             return id;
         } catch (Exception e) {
             return base;
+        }
+    }
+
+    /** Pixels (ARGB, 64x32) of a library cape, or null. */
+    static int[] pixels(String name) {
+        Identifier id = library(name);
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (id == null) return null;
+        try {
+            var resource = mc.getResourceManager().getResource(id);
+            if (resource.isEmpty()) return null;
+            try (InputStream in = resource.get().getInputStream()) {
+                NativeImage image = NativeImage.read(in);
+                if (image.getWidth() != 64 || image.getHeight() != 32) {
+                    image.close();
+                    return null;
+                }
+                int[] out = new int[64 * 32];
+                for (int i = 0; i < out.length; i++) out[i] = image.getColorArgb(i % 64, i / 64);
+                image.close();
+                return out;
+            }
+        } catch (Exception e) {
+            return null;
         }
     }
 

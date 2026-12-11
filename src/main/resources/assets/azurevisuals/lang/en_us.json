@@ -9,5 +9,8 @@
   "key.azurevisuals.copy": "Copy coordinates",
   "key.azurevisuals.hide": "Hide Azure HUD",
   "key.azurevisuals.chatlog": "Chat log",
-  "key.azurevisuals.quick": "Quick settings"
+  "key.azurevisuals.quick": "Quick settings",
+  "key.azurevisuals.fullmap": "Full map",
+  "key.azurevisuals.layout": "Next HUD layout",
+  "key.azurevisuals.portal": "Portal coordinates"
 }

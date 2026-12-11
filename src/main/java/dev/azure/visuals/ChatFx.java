@@ -1,0 +1,36 @@
+package dev.azure.visuals;
+
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
+
+import java.util.regex.Pattern;
+
+/** Puts a colored mark in front of chat lines with your nick or with friends, enemies and staff. */
+final class ChatFx {
+    static Text modify(Text message) {
+        Config c = AzureVisuals.config;
+        if (c == null || !c.chatHighlight) return message;
+        try {
+            String plain = message.getString();
+            String me = Accounts.current();
+            if (me != null && !me.isEmpty() && !plain.startsWith("<" + me + ">") && has(plain, me)) {
+                return mark("▶ ", Formatting.YELLOW, message);
+            }
+            for (String n : c.friends) if (has(plain, n)) return mark("★ ", Formatting.GREEN, message);
+            for (String n : c.enemies) if (has(plain, n)) return mark("✖ ", Formatting.RED, message);
+            for (String n : c.staff) if (has(plain, n)) return mark("♛ ", Formatting.GOLD, message);
+        } catch (Exception ignored) {
+        }
+        return message;
+    }
+
+    private static boolean has(String text, String name) {
+        if (name == null || name.isBlank()) return false;
+        return Pattern.compile("(?<![A-Za-z0-9_])" + Pattern.quote(name) + "(?![A-Za-z0-9_])", Pattern.CASE_INSENSITIVE)
+                .matcher(text).find();
+    }
+
+    private static Text mark(String icon, Formatting color, Text message) {
+        return Text.empty().append(Text.literal(icon).formatted(color)).append(message);
+    }
+}
