@@ -425,7 +425,7 @@ public class MenuScreen extends Screen {
             boolean hover = inside(mx, my, cx, ry, 226, 18);
             Theme.round(ctx, cx, ry, 226, 18, 5, Theme.fade(Theme.CARD, a));
             if (hover || waiting) Theme.round(ctx, cx, ry, 226, 18, 5, Theme.fade(Theme.accent(), (waiting ? 0.45f : 0.25f) * a));
-            String name = Text.translatable(binding.getTranslationKey()).getString();
+            String name = Text.translatable(AzureVisuals.KEY_NAMES.getOrDefault(binding, "key.azurevisuals.menu")).getString();
             text(ctx, textRenderer.trimToWidth(name, 130), cx + 5, ry + 5, Theme.TEXT, a);
             String keyName = waiting ? "натисни…" : binding.getBoundKeyLocalizedText().getString();
             keyName = textRenderer.trimToWidth(keyName, 80);

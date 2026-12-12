@@ -22,6 +22,7 @@ public class AzureVisuals implements ClientModInitializer {
     private static boolean fpsAsked;
     public static Config config;
     public static final java.util.List<KeyBinding> KEYS = new java.util.ArrayList<>();
+    public static final java.util.Map<KeyBinding, String> KEY_NAMES = new java.util.HashMap<>();
     public static KeyBinding menuKeyBinding, quickKeyBinding, pickupKeyBinding;
 
     /** Key code the binding is currently set to (or -1 when unbound). */
@@ -154,6 +155,7 @@ public class AzureVisuals implements ClientModInitializer {
         KeyBinding binding = KeyBindingHelper.registerKeyBinding(
                 new KeyBinding("key.azurevisuals." + name, InputUtil.Type.KEYSYM, code, category));
         KEYS.add(binding);
+        KEY_NAMES.put(binding, "key.azurevisuals." + name);
         return binding;
     }
 
