@@ -48,8 +48,11 @@ class QuickScreen extends PanelScreen {
     }
 
     @Override
-    public void close() {
-        AzureVisuals.config.save();
-        client.setScreen(null);
+    public boolean keyPressed(net.minecraft.client.input.KeyInput input) {
+        if (input.key() == AzureVisuals.codeOf(AzureVisuals.quickKeyBinding)) {
+            close();
+            return true;
+        }
+        return super.keyPressed(input);
     }
 }

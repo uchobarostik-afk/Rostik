@@ -16,7 +16,7 @@ public class Config {
     public boolean targetHud = true, keystrokes = true, clock = true, speed = true;
     public boolean hitParticles = true, trail = true, jumpCircle = true, chinaHat = true, crosshair = true;
     public boolean waypointHud = true, waypointBeam = true, deathPoint = true;
-    public boolean friendHud = true, friendRing = true;
+    public boolean friendHud = true;
     public boolean lowHpWarning = true, armorWarning = true, bindsEnabled = true;
 
     public boolean notifications = true, itemCounter = true, combat = true, animations = true;
@@ -47,7 +47,9 @@ public class Config {
     public boolean updateCheck = true, nickMarks = true, userTimers = false, pickupLog = false, killStats = false;
     public boolean speedGraph = false, sprintFov = false;
     public int mapShape = 0, mapFrame = 0, menuAnim = 0, layoutSlot = 0, lastBuild = 0;
-    public boolean fpsPrompt = true;
+    public boolean fpsPrompt = true, favoritesOn = false, friendTint = true, friendChat = true;
+    public int killSound = 0, killVolume = 70, friendColor = 0;
+    public List<String> favorites = new ArrayList<>();
     public boolean hotbarWarn = true, chatHighlight = false;
     public Map<String, Layout> layouts = new HashMap<>();
     public int notifySound = 0, notifyVolume = 60, capeAnim = 0;
@@ -176,6 +178,14 @@ public class Config {
             jumpCircle = false;
         }
         save();
+    }
+
+    public static final int[] FRIEND_COLORS = {0xE03030, 0x3B82F6, 0xFACC15, 0xA855F7, 0xFB923C, 0xFFFFFF, 0xEC4899, 0x14B8A6};
+    public static final String[] FRIEND_COLOR_NAMES = {"Червоний", "Синій", "Жовтий", "Фіолетовий", "Помаранчевий", "Білий",
+            "Рожевий", "Бірюзовий"};
+
+    public int friendRgb() {
+        return FRIEND_COLORS[Math.floorMod(friendColor, FRIEND_COLORS.length)];
     }
 
     /** 0 none, 1 friend, 2 enemy, 3 staff. */

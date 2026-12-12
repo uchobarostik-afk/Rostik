@@ -1,16 +1,17 @@
 {
-  "key.azurevisuals.menu": "Azure Visuals menu",
-  "key.azurevisuals.waypoint": "Add waypoint here",
-  "key.azurevisuals.friend": "Add or remove friend",
+  "key.azurevisuals.menu": "Open menu",
+  "key.azurevisuals.waypoint": "Add waypoint",
+  "key.azurevisuals.friend": "Friend under crosshair",
   "key.category.azurevisuals.main": "Azure Visuals",
   "key.azurevisuals.zoom": "Zoom (hold)",
   "key.azurevisuals.accept": "Accept shared waypoint",
   "key.azurevisuals.stopwatch": "Stopwatch",
   "key.azurevisuals.copy": "Copy coordinates",
-  "key.azurevisuals.hide": "Hide Azure HUD",
+  "key.azurevisuals.hide": "Hide HUD",
   "key.azurevisuals.chatlog": "Chat log",
   "key.azurevisuals.quick": "Quick settings",
   "key.azurevisuals.fullmap": "Full map",
   "key.azurevisuals.layout": "Next HUD layout",
-  "key.azurevisuals.portal": "Portal coordinates"
+  "key.azurevisuals.portal": "Portal coordinates",
+  "key.azurevisuals.pickup": "Pickup log (hold)"
 }

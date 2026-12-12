@@ -9,10 +9,20 @@ import java.util.regex.Pattern;
 final class ChatFx {
     static Text modify(Text message) {
         Config c = AzureVisuals.config;
-        if (c == null || !c.chatHighlight) return message;
+        if (c == null || (!c.chatHighlight && !c.friendChat)) return message;
         try {
             String plain = message.getString();
             String me = Accounts.current();
+            if (c.friendChat) {
+                for (String n : c.friends) {
+                    int at = indexOfName(plain, n);
+                    if (at >= 0 && at <= 12) {
+                        int rgb = c.friendRgb();
+                        return Text.empty().append(message.copy().styled(style -> style.withColor(rgb)));
+                    }
+                }
+            }
+            if (!c.chatHighlight) return message;
             if (me != null && !me.isEmpty() && !plain.startsWith("<" + me + ">") && has(plain, me)) {
                 return mark("▶ ", Formatting.YELLOW, message);
             }
@@ -22,6 +32,13 @@ final class ChatFx {
         } catch (Exception ignored) {
         }
         return message;
+    }
+
+    private static int indexOfName(String text, String name) {
+        if (name == null || name.isBlank()) return -1;
+        java.util.regex.Matcher m = Pattern.compile("(?<![A-Za-z0-9_])" + Pattern.quote(name) + "(?![A-Za-z0-9_])",
+                Pattern.CASE_INSENSITIVE).matcher(text);
+        return m.find() ? m.start() : -1;
     }
 
     private static boolean has(String text, String name) {

@@ -21,6 +21,18 @@ import java.util.Set;
 public class AzureVisuals implements ClientModInitializer {
     private static boolean fpsAsked;
     public static Config config;
+    public static final java.util.List<KeyBinding> KEYS = new java.util.ArrayList<>();
+    public static KeyBinding menuKeyBinding, quickKeyBinding, pickupKeyBinding;
+
+    /** Key code the binding is currently set to (or -1 when unbound). */
+    public static int codeOf(KeyBinding binding) {
+        if (binding == null) return -1;
+        try {
+            return InputUtil.fromTranslationKey(binding.getBoundKeyTranslationKey()).getCode();
+        } catch (Exception e) {
+            return -1;
+        }
+    }
 
     private final Set<Integer> heldKeys = new HashSet<>();
     private int commandCooldown;
@@ -44,6 +56,9 @@ public class AzureVisuals implements ClientModInitializer {
         KeyBinding layoutKey = key("layout", GLFW.GLFW_KEY_L, category);
         KeyBinding portalKey = key("portal", GLFW.GLFW_KEY_V, category);
         KeyBinding quickKey = key("quick", GLFW.GLFW_KEY_RIGHT_CONTROL, category);
+        pickupKeyBinding = key("pickup", GLFW.GLFW_KEY_P, category);
+        menuKeyBinding = menuKey;
+        quickKeyBinding = quickKey;
         Tweaks.registerInventoryAnimation();
         RecipeHints.register();
         Capes.refresh();
@@ -136,8 +151,10 @@ public class AzureVisuals implements ClientModInitializer {
     }
 
     private static KeyBinding key(String name, int code, KeyBinding.Category category) {
-        return KeyBindingHelper.registerKeyBinding(
+        KeyBinding binding = KeyBindingHelper.registerKeyBinding(
                 new KeyBinding("key.azurevisuals." + name, InputUtil.Type.KEYSYM, code, category));
+        KEYS.add(binding);
+        return binding;
     }
 
     private void runBinds(MinecraftClient mc) {

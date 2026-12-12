@@ -84,11 +84,12 @@ public final class More {
             }
         }
 
-        if (c.killStats) {
+        if (c.killStats || c.killSound > 0) {
             if (attacked != null) {
                 attackedAge++;
                 if (attacked.isDead() || attacked.getHealth() <= 0f) {
                     kills++;
+                    KillSound.play(mc);
                     streak++;
                     bestStreak = Math.max(bestStreak, streak);
                     attacked = null;
@@ -179,7 +180,7 @@ public final class More {
                     "K/D " + kd + "   Серія " + streak + " (макс " + bestStreak + ")"), Theme.accent());
         }
 
-        if (c.pickupLog && (editing || InputUtil.isKeyPressed(mc.getWindow(), pickupKey))) {
+        if (c.pickupLog && (editing || (AzureVisuals.pickupKeyBinding != null && AzureVisuals.pickupKeyBinding.isPressed()))) {
             Map<Item, Integer> sum = new LinkedHashMap<>();
             for (int i = PICKUPS.size() - 1; i >= 0 && sum.size() < 8; i--) sum.merge(PICKUPS.get(i).item(), PICKUPS.get(i).count(), Integer::sum);
             List<String> lines = new ArrayList<>();

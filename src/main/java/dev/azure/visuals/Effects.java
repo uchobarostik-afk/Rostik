@@ -45,13 +45,6 @@ public final class Effects {
                 ring(mc, p.getX(), top + (3 - level) * 0.09, p.getZ(), 0.12 + level * 0.15, 6 + level * 4, dust(Theme.rgb(), 0.4f));
             }
         }
-        // only friends that are already visible on screen get a ring
-        if (c.friendRing && age % 4 == 0) {
-            for (PlayerEntity other : mc.world.getPlayers()) {
-                if (other == p || other.isInvisible() || !c.isFriend(other.getName().getString()) || !p.canSee(other)) continue;
-                ring(mc, other.getX(), other.getY() + other.getHeight() + 0.45, other.getZ(), 0.35, 14, dust(0x4ADE80, 0.7f));
-            }
-        }
         if (c.waypointBeam && age % 10 == 0) {
             for (Config.Waypoint w : Waypoints.here(mc)) {
                 double wx = w.x + 0.5 - p.getX();

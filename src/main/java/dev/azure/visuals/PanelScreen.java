@@ -20,6 +20,9 @@ abstract class PanelScreen extends Screen {
     private final List<Zone> zones = new ArrayList<>();
     private final Screen parent;
     private final String heading;
+    private float open;
+    private boolean closing;
+    private long last = System.nanoTime();
 
     PanelScreen(String heading, Screen parent) {
         super(Text.literal(heading));
@@ -43,15 +46,36 @@ abstract class PanelScreen extends Screen {
 
     @Override
     public void render(DrawContext ctx, int mx, int my, float delta) {
+        long now = System.nanoTime();
+        float dt = Math.min(0.05f, (now - last) / 1_000_000_000f);
+        last = now;
+        if (AzureVisuals.config.animations) {
+            open = closing ? Math.max(0f, open - dt * 6f) : Math.min(1f, open + dt * 5f);
+        } else {
+            open = closing ? 0f : 1f;
+        }
+        if (closing && open <= 0f) {
+            AzureVisuals.config.save();
+            client.setScreen(parent);
+            return;
+        }
+        float ease = 1f - (float) Math.pow(1f - open, 3);
         zones.clear();
-        ctx.fill(0, 0, width, height, 0x90000000);
-        Theme.shadow(ctx, px(), py(), PW, PH, 1f);
-        Theme.round(ctx, px(), py(), PW, PH, 8, Theme.menuBg());
+        ctx.fill(0, 0, width, height, Theme.fade(0x90000000, ease));
+        float mx0 = width / 2f;
+        float my0 = height / 2f;
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().translate(mx0, my0 + (1f - ease) * 16f);
+        ctx.getMatrices().scale(0.88f + 0.12f * ease, 0.88f + 0.12f * ease);
+        ctx.getMatrices().translate(-mx0, -my0);
+        Theme.shadow(ctx, px(), py(), PW, PH, ease);
+        Theme.round(ctx, px(), py(), PW, PH, 8, Theme.fade(Theme.menuBg(), ease));
         ctx.fillGradient(px() + 3, py() + 3, px() + PW - 3, py() + 24, Theme.fade(Theme.accent(), 0.22f), 0);
         ctx.drawText(textRenderer, "§l" + heading, px() + 10, py() + 9, Theme.accent(), false);
         draw(ctx, mx, my);
         button(ctx, "✕", px() + PW - 24, py() + 4, 18, mx, my, this::close);
         super.render(ctx, mx, my, delta);
+        ctx.getMatrices().popMatrix();
     }
 
     void button(DrawContext ctx, String label, int x, int y, int w, int mx, int my, Runnable action) {
@@ -72,6 +96,7 @@ abstract class PanelScreen extends Screen {
 
     @Override
     public boolean mouseClicked(Click click, boolean doubled) {
+        if (closing || open < 1f) return false;
         if (click.button() == 0) {
             for (Zone z : new ArrayList<>(zones)) {
                 if (click.x() >= z.x() && click.x() < z.x() + z.w() && click.y() >= z.y() && click.y() < z.y() + z.h()) {
@@ -94,8 +119,8 @@ abstract class PanelScreen extends Screen {
 
     @Override
     public void close() {
-        AzureVisuals.config.save();
-        client.setScreen(parent);
+        closing = true;
+        setFocused(null);
     }
 
     @Override

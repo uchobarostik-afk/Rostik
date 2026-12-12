@@ -282,6 +282,9 @@ public final class Hud {
                         int gx = x + 6 + i * 22;
                         ctx.fill(gx - 1, y + 29, gx + 17, y + 47, Theme.fade(0x30FFFFFF, al));
                         ctx.drawItem(gear[i], gx, y + 30);
+                        if (i < 4 && !gear[i].isEmpty() && c.friendTint && c.isFriend(targetName)) {
+                            ctx.fill(gx, y + 30, gx + 16, y + 46, Theme.fade(0xFF000000 | c.friendRgb(), 0.55f * al));
+                        }
                     }
                 }
             }

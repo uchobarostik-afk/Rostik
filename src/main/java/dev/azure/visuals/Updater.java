@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 /** Quietly compares the build number with the one in the GitHub repository. */
 final class Updater {
     /** Raise with every release. The repository copy of this file is compared with the installed one. */
-    static final int BUILD = 14;
+    static final int BUILD = 15;
     private static final String SOURCE =
             "https://raw.githubusercontent.com/uchobarostik-afk/Rostik/main/src/main/java/dev/azure/visuals/Updater.java";
     static volatile int remote = -1;
