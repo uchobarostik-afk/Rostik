@@ -48,6 +48,19 @@ final class Backup {
         }
     }
 
+    /** Copy of the current settings, made before a full reset so "restore from copy" can bring them back. */
+    static void snapshot() {
+        try {
+            Config c = AzureVisuals.config;
+            if (c == null) return;
+            c.save();
+            Files.createDirectories(dir());
+            Files.copy(file(), dir().resolve("before-reset-" + (System.currentTimeMillis() / 1000) + ".json"),
+                    StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException ignored) {
+        }
+    }
+
     static void restore(MinecraftClient mc) {
         try (Stream<Path> files = Files.list(dir())) {
             Path latest = files.max(Comparator.comparingLong(Backup::modified)).orElse(null);

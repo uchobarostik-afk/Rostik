@@ -167,6 +167,7 @@ public final class More {
             box(ctx, font, "portal", ctx.getScaledWindowWidth() / 2 - 70, 40, lines, 0xFFC084FC);
         }
 
+        Hud.closeScaled(ctx);
         if (c.hotbarWarn && mc.player != null && (System.currentTimeMillis() / 400) % 2 == 0) {
             int left = ctx.getScaledWindowWidth() / 2 - 90;
             for (int slot = 0; slot < 9; slot++) {

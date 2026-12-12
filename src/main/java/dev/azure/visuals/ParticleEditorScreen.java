@@ -142,7 +142,7 @@ public class ParticleEditorScreen extends Screen {
 
     @Override
     public void close() {
-        AzureVisuals.config.particleType = HitParticles.NAMES.length - 1;
+        AzureVisuals.config.particleType = HitParticles.CUSTOM;
         AzureVisuals.config.save();
         client.setScreen(new MenuScreen());
     }

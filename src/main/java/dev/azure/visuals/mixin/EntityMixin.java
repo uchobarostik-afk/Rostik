@@ -1,11 +1,12 @@
 package dev.azure.visuals.mixin;
 
 import dev.azure.visuals.AzureVisuals;
+import dev.azure.visuals.Config;
+import dev.azure.visuals.Hud;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -19,10 +20,19 @@ public class EntityMixin {
         // only on the client thread, so the integrated server's chat stays untouched
         if (!MinecraftClient.getInstance().isOnThread()) return;
         if (!((Object) this instanceof PlayerEntity player)) return;
-        int kind = AzureVisuals.config.nickKind(player.getName().getString());
-        if (kind == 0 || (kind == 1 && !AzureVisuals.config.friendGreen)) return;
-        Formatting color = kind == 1 ? Formatting.GREEN : kind == 2 ? Formatting.RED : Formatting.GOLD;
-        String icon = kind == 1 ? "★ " : kind == 2 ? "✖ " : "♛ ";
-        cir.setReturnValue(Text.empty().append(Text.literal(icon)).append(cir.getReturnValue()).formatted(color));
+        Config cfg = AzureVisuals.config;
+        String name = player.getName().getString();
+        int kind = cfg.nickKind(name);
+        // the mod draws this nick with its background itself, leave the game's label empty
+        if (Hud.platesRecent() && cfg.nickBgArgb(kind) != 0 && player != MinecraftClient.getInstance().player) {
+            cir.setReturnValue(Text.empty());
+            return;
+        }
+        int rgb = cfg.nickRgb(name, kind);
+        String icon = cfg.nickIcon(name, kind);
+        if (rgb == -1 && icon.isEmpty()) return;
+        Text base = cir.getReturnValue();
+        Text inner = rgb == -1 ? base : base.copy().styled(style -> style.withColor(rgb));
+        cir.setReturnValue(Text.empty().append(Text.literal(icon)).append(inner));
     }
 }

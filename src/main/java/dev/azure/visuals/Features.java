@@ -10,14 +10,51 @@ import net.minecraft.item.Items;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /** Small extras: totem reminder, notes, durability counter, settings export and import. */
 final class Features {
     private static long lastRemind;
 
+    private static final Set<String> ONLINE = new HashSet<>();
+    private static Object lastHandler;
+    private static int friendTicks, warmup;
+
+    /** Tells when a friend appears in the player list. Friends already there on joining are not announced. */
+    private static void friendOnline(MinecraftClient mc) {
+        Config c = AzureVisuals.config;
+        if (mc.player == null || mc.getNetworkHandler() == null) {
+            ONLINE.clear();
+            lastHandler = null;
+            return;
+        }
+        if (mc.getNetworkHandler() != lastHandler) {
+            lastHandler = mc.getNetworkHandler();
+            ONLINE.clear();
+            warmup = 100;
+        }
+        if (++friendTicks % 20 != 0) return;
+        boolean announce = warmup <= 0;
+        if (warmup > 0) warmup -= 20;
+        String me = Accounts.current();
+        for (String friend : c.friends) {
+            String key = friend.toLowerCase();
+            if (mc.getNetworkHandler().getPlayerListEntry(friend) != null) {
+                if (ONLINE.add(key) && announce && c.friendOnline && !friend.equalsIgnoreCase(me)) {
+                    String mark = c.friendMark(friend);
+                    Extras.notify((mark.isEmpty() ? "★" : mark) + " Друг онлайн: " + friend);
+                }
+            } else {
+                ONLINE.remove(key);
+            }
+        }
+    }
+
     static void tick(MinecraftClient mc) {
         Config c = AzureVisuals.config;
+        friendOnline(mc);
         if (!c.totemRemind || mc.player == null || mc.currentScreen != null || mc.player.isCreative()
                 || mc.player.isSpectator()) return;
         long now = System.currentTimeMillis();

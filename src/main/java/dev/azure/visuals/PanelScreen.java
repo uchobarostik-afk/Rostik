@@ -34,8 +34,13 @@ abstract class PanelScreen extends Screen {
         return (width - PW) / 2;
     }
 
+    /** Height of the window, screens that need more room override it. */
+    int ph() {
+        return PH;
+    }
+
     int py() {
-        return (height - PH) / 2;
+        return (height - ph()) / 2;
     }
 
     abstract void draw(DrawContext ctx, int mx, int my);
@@ -68,8 +73,8 @@ abstract class PanelScreen extends Screen {
         ctx.getMatrices().translate(mx0, my0 + (1f - ease) * 16f);
         ctx.getMatrices().scale(0.88f + 0.12f * ease, 0.88f + 0.12f * ease);
         ctx.getMatrices().translate(-mx0, -my0);
-        Theme.shadow(ctx, px(), py(), PW, PH, ease);
-        Theme.round(ctx, px(), py(), PW, PH, 8, Theme.fade(Theme.menuBg(), ease));
+        Theme.shadow(ctx, px(), py(), PW, ph(), ease);
+        Theme.round(ctx, px(), py(), PW, ph(), 8, Theme.fade(Theme.menuBg(), ease));
         ctx.fillGradient(px() + 3, py() + 3, px() + PW - 3, py() + 24, Theme.fade(Theme.accent(), 0.22f), 0);
         ctx.drawText(textRenderer, "§l" + heading, px() + 10, py() + 9, Theme.accent(), false);
         draw(ctx, mx, my);

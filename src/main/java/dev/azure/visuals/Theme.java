@@ -39,6 +39,31 @@ public final class Theme {
         return (a << 24) | (argb & 0xFFFFFF);
     }
 
+    /** Health bar color: green when full, yellow around half, red when almost empty. Returns ARGB. */
+    static int hp(float part) {
+        float f = Math.max(0f, Math.min(1f, part));
+        int from, to;
+        float t;
+        if (f >= 0.5f) {
+            from = 0xFACC15;
+            to = 0x4ADE80;
+            t = (f - 0.5f) * 2f;
+        } else {
+            from = 0xEF4444;
+            to = 0xFACC15;
+            t = f * 2f;
+        }
+        int r = (int) (((from >> 16) & 255) + (((to >> 16) & 255) - ((from >> 16) & 255)) * t);
+        int g = (int) (((from >> 8) & 255) + (((to >> 8) & 255) - ((from >> 8) & 255)) * t);
+        int b = (int) ((from & 255) + ((to & 255) - (from & 255)) * t);
+        return 0xFF000000 | r << 16 | g << 8 | b;
+    }
+
+    /** Chat color code that matches {@link #hp(float)}, for text lines. */
+    static String hpCode(float part) {
+        return part > 0.6f ? "§a" : part > 0.3f ? "§e" : "§c";
+    }
+
     static float ease(float t) {
         float u = 1f - Math.max(0f, Math.min(1f, t));
         return 1f - u * u * u;

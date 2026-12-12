@@ -1,6 +1,8 @@
 package dev.azure.visuals;
 
-/** Generated list of switches for the menu search: label, config field. */
+import java.util.Map;
+
+/** List of switches for the menu search (label, config field) and the hover hints for them. */
 final class SearchIndex {
     static final String[][] ITEMS = {
             {"Мітки", "Мінікарта", "0"},
@@ -92,6 +94,115 @@ final class SearchIndex {
             {"Улюблені (ПКМ)", "favoritesOn", "0"},
             {"Бінди увімкнені", "bindsEnabled", "0"},
             {"Анімації GUI", "animations", "0"},
-            {"Плащі", "showCapes", "0"}
+            {"Плащі", "showCapes", "0"},
+            {"Кольорове HP", "hpColor", "0"},
+            {"Прилипання HUD", "hudSnap", "0"},
+            {"Друг онлайн", "friendOnline", "0"},
+            {"Стиль ніків", "nickStyle", "0"}
     };
+
+    /** Label of a switch by its config field, or null when it is not in the list. */
+    static String label(String field) {
+        for (String[] item : ITEMS) if (item[1].equals(field)) return item[0];
+        return null;
+    }
+
+    /** Short hint shown when the pointer rests on a switch, or null when there is none. */
+    static String tip(String field) {
+        return TIPS.get(field);
+    }
+
+    private static final Map<String, String> TIPS = Map.ofEntries(
+            Map.entry("watermark", "Напис «Azure Visuals» і твій нік у кутку екрана."),
+            Map.entry("fps", "Показує FPS і пінг до сервера."),
+            Map.entry("coords", "Твої координати X Y Z на екрані."),
+            Map.entry("effects", "Список активних ефектів зілля з часом, що лишився."),
+            Map.entry("armor", "Міцність броні у відсотках під хотбаром."),
+            Map.entry("targetHud", "Панель з ім'ям і HP гравця чи моба, якого ти б'єш або дивишся на нього."),
+            Map.entry("inspect", "Показує одяг і зброю цілі в Target HUD."),
+            Map.entry("keystrokes", "Показує натиснуті W A S D і пробіл."),
+            Map.entry("clock", "Реальний час на екрані."),
+            Map.entry("speed", "Твоя швидкість у блоках за секунду."),
+            Map.entry("lowHpWarning", "Червоний напис, коли лишається мало здоров'я."),
+            Map.entry("armorWarning", "Міцність броні стає червоною, коли її лишилось менше 15%."),
+            Map.entry("notifications", "Сповіщення мода у плашках справа. Якщо вимкнути, текст іде над хотбаром."),
+            Map.entry("itemCounter", "Кількість тотемів, яблук і зілль в інвентарі."),
+            Map.entry("combat", "Кліків за секунду (CPS) і серія ударів поспіль."),
+            Map.entry("notesOn", "Твої нотатки поверх екрана. Текст пишеться у вкладці «Утиліти»."),
+            Map.entry("speedGraph", "Невеликий графік пінгу за останні секунди."),
+            Map.entry("durabilityHud", "Міцність предмета в руці смужкою під хотбаром."),
+            Map.entry("hpColor", "Смужка HP змінює колір: зелена, жовта, червона залежно від того, скільки здоров'я лишилось."),
+            Map.entry("hudSnap", "У редакторі HUD елементи прилипають до сітки, до країв екрана та один до одного."),
+            Map.entry("trail", "Слід із частинок за тобою у вигляді від третьої особи."),
+            Map.entry("jumpCircle", "Кільце частинок під ногами при стрибку."),
+            Map.entry("chinaHat", "Конус із частинок над головою у вигляді від третьої особи."),
+            Map.entry("crosshair", "Замінює стандартний приціл на свій кольоровий."),
+            Map.entry("zoom", "Наближення, поки тримаєш клавішу зуму."),
+            Map.entry("economy", "Менше частинок, щоб піднялася частота кадрів."),
+            Map.entry("smoothHotbar", "Рамка вибраного слота плавно їде до нового слота."),
+            Map.entry("smoothInventory", "Плавне відкриття й закриття інвентарю та інших вікон."),
+            Map.entry("sprintFov", "Кут огляду трохи збільшується під час бігу."),
+            Map.entry("overlay", "Твоя картинка поверх екрана з config/azurevisuals/overlay.png."),
+            Map.entry("navigation", "Стрілка до закріпленої мітки."),
+            Map.entry("screenMarker", "Маркер мітки прямо у світі, коли вона перед тобою."),
+            Map.entry("waypointBeam", "Світловий стовп із частинок над закріпленою міткою."),
+            Map.entry("waypointHud", "Список найближчих міток із відстанню й напрямком."),
+            Map.entry("deathPoint", "Сама ставить мітку там, де ти помер."),
+            Map.entry("eventCoords", "Бере координати івентів із чату й робить із них мітки."),
+            Map.entry("minimap", "Мінікарта в кутку екрана."),
+            Map.entry("mapRotate", "Карта крутиться разом із тобою. Працює для круглої форми."),
+            Map.entry("mapMobs", "Радар: показує мобів і гравців на мінікарті."),
+            Map.entry("mapHeads", "Замість крапок на радарі малює голови істот."),
+            Map.entry("nickMarks", "Позначки біля ніків друзів, ворогів і адмінів над головою."),
+            Map.entry("friendGreen", "Нік друга над головою зелений зі значком ★."),
+            Map.entry("friendHud", "Список друзів поруч із їхнім HP."),
+            Map.entry("friendChat", "Повідомлення друзів у чаті мають обраний колір."),
+            Map.entry("friendTint", "Броня друга в Target HUD підсвічується його кольором."),
+            Map.entry("friendOnline", "Сповіщення, коли хтось із друзів зайшов на сервер."),
+            Map.entry("nickStyle", "Свій колір і фон ніка над головою. Для друзів налаштовується окремо."),
+            Map.entry("hitParticles", "Частинки, що вилітають із цілі при ударі."),
+            Map.entry("attackBar", "Смужка перезарядки удару під прицілом."),
+            Map.entry("cooldownBar", "Смужка перезарядки предмета, наприклад перлу."),
+            Map.entry("totemAlert", "Попередження, коли тотем безсмертя спрацював або закінчився."),
+            Map.entry("damageNumbers", "Цифри завданого шкоди над ціллю."),
+            Map.entry("handSmall", "Менша рука й предмет від першої особи."),
+            Map.entry("killStats", "Лічильник вбивств, смертей і K/D."),
+            Map.entry("autoSprint", "Біг сам вмикається, коли йдеш уперед."),
+            Map.entry("toolWarning", "Попередження, коли інструмент у руці майже зламався."),
+            Map.entry("elytraWarning", "Попередження про малу міцність елітр."),
+            Map.entry("fullWarning", "Повідомляє, що інвентар повний."),
+            Map.entry("hungerWarning", "Повідомляє, що голод майже на нулі."),
+            Map.entry("breakReminder", "Нагадує зробити перерву після довгої гри."),
+            Map.entry("infoBiome", "Назва біому, де ти стоїш."),
+            Map.entry("infoLight", "Рівень світла в твоїй точці."),
+            Map.entry("infoChunk", "Координати чанка."),
+            Map.entry("infoDay", "Номер дня й час у грі."),
+            Map.entry("infoNether", "Координати, які відповідають твоїй точці в іншому світі."),
+            Map.entry("infoSaturation", "Насичення їжею."),
+            Map.entry("infoSlots", "Скільки слотів в інвентарі вільні."),
+            Map.entry("infoHeld", "Скільки таких предметів у тебе в інвентарі."),
+            Map.entry("infoBlock", "Назва блока, на який дивишся."),
+            Map.entry("infoSession", "Скільки часу ти вже в грі."),
+            Map.entry("infoDistance", "Скільки блоків ти пройшов за сесію."),
+            Map.entry("infoDeaths", "Скільки разів ти помер за сесію."),
+            Map.entry("infoMemory", "Скільки пам'яті використовує гра."),
+            Map.entry("infoDirection", "Сторона світу, куди ти дивишся."),
+            Map.entry("infoDurability", "Міцність предмета в руці числом."),
+            Map.entry("infoEntities", "Скільки істот поруч із тобою."),
+            Map.entry("infoTargetDist", "Відстань до цілі, на яку дивишся."),
+            Map.entry("recipeHints", "Підказки крафтів у вікні верстака."),
+            Map.entry("planPin", "Планувальник ресурсів висить на екрані."),
+            Map.entry("userTimers", "Показує твої таймери на екрані."),
+            Map.entry("pickupLog", "Лог підібраного. Видно, поки тримаєш клавішу."),
+            Map.entry("totemRemind", "Нагадує, якщо тотем не в лівій руці або його немає."),
+            Map.entry("hotbarWarn", "Знак «!» над слотом, де предмет ось-ось зламається."),
+            Map.entry("mentionAlert", "Сповіщення, коли в чаті згадали твій нік."),
+            Map.entry("chatHighlight", "Підсвічує в чаті рядки з твоїм ніком, друзями, ворогами й адмінами."),
+            Map.entry("timers", "Перезарядки перлів, яблук і щита на екрані."),
+            Map.entry("updateCheck", "Перевіряє, чи вийшла нова версія мода."),
+            Map.entry("fpsPrompt", "Пропонує поставити моди для FPS при запуску."),
+            Map.entry("favoritesOn", "Дає додавати перемикачі в улюблені правим кліком."),
+            Map.entry("bindsEnabled", "Вимкни, щоб клавіші-команди тимчасово не спрацьовували."),
+            Map.entry("animations", "Плавні анімації меню та панелей. Вимкни для миттєвих."),
+            Map.entry("showCapes", "Показує плащі інших гравців, які є у списку capes.json."));
 }

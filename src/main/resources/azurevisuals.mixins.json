@@ -10,7 +10,9 @@
     "GameMenuScreenMixin",
     "EntityMixin",
     "AbstractClientPlayerEntityMixin",
-    "HeldItemRendererMixin"
+    "HeldItemRendererMixin",
+    "HandledScreenMixin",
+    "ClientWorldMixin"
   ],
   "injectors": {
     "defaultRequire": 0

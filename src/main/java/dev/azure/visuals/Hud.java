@@ -56,7 +56,11 @@ public final class Hud {
             for (PlayerEntity other : mc.world.getPlayers()) {
                 if (other == mc.player || other.isInvisible() || !c.isFriend(other.getName().getString())
                         || !mc.player.canSee(other)) continue;
-                FRIENDS.add("§a● §r" + other.getName().getString() + "  " + (int) other.getHealth() + " HP");
+                String friendName = other.getName().getString();
+                String mark = c.friendMark(friendName);
+                float part = other.getHealth() / Math.max(1f, other.getMaxHealth());
+                String hpText = (c.hpColor ? Theme.hpCode(part) : "") + (int) other.getHealth() + " HP";
+                FRIENDS.add((mark.isEmpty() ? "§a● §r" : "§a" + mark + " §r") + friendName + "  " + hpText);
             }
         }
     }
@@ -103,15 +107,40 @@ public final class Hud {
         return place(ctx, id, defX, defY, w, h);
     }
 
+    /** True while a matrix for a resized element is pushed. */
+    private static boolean scaleOpen;
+
+    /** Ends the resize of the element drawn last. Called by place() and wherever unplaced things are drawn. */
+    static void closeScaled(DrawContext ctx) {
+        if (scaleOpen) {
+            ctx.getMatrices().popMatrix();
+            scaleOpen = false;
+        }
+    }
+
+    /**
+     * Position of an element. The returned box has the normal size; when the element is resized, everything drawn
+     * after this call (until the next element) is scaled around the top-left corner. BOUNDS keeps the shown size.
+     */
     private static int[] place(DrawContext ctx, String id, int defX, int defY, int w, int h) {
+        closeScaled(ctx);
+        float scale = AzureVisuals.config.scaleOf(id);
+        int shownW = Math.round(w * scale);
+        int shownH = Math.round(h * scale);
         int[] saved = AzureVisuals.config.positions.get(id);
         int x = saved != null ? saved[0] : defX;
         int y = saved != null ? saved[1] : defY;
-        x = Math.max(0, Math.min(x, ctx.getScaledWindowWidth() - w));
-        y = Math.max(0, Math.min(y, ctx.getScaledWindowHeight() - h));
-        int[] box = {x, y, w, h};
-        BOUNDS.put(id, box);
-        return box;
+        x = Math.max(0, Math.min(x, ctx.getScaledWindowWidth() - shownW));
+        y = Math.max(0, Math.min(y, ctx.getScaledWindowHeight() - shownH));
+        BOUNDS.put(id, new int[]{x, y, shownW, shownH});
+        if (scale != 1f) {
+            ctx.getMatrices().pushMatrix();
+            ctx.getMatrices().translate((float) x, (float) y);
+            ctx.getMatrices().scale(scale, scale);
+            ctx.getMatrices().translate((float) -x, (float) -y);
+            scaleOpen = true;
+        }
+        return new int[]{x, y, w, h};
     }
 
     private static void panel(DrawContext ctx, int x, int y, int w, int h) {
@@ -137,6 +166,7 @@ public final class Hud {
     static void render(DrawContext ctx) {
         MinecraftClient mc = MinecraftClient.getInstance();
         BOUNDS.clear();
+        scaleOpen = false;
         if (mc.player == null || mc.world == null || mc.options.hudHidden || hidden) return;
         Config c = AzureVisuals.config;
         TextRenderer font = mc.textRenderer;
@@ -199,6 +229,7 @@ public final class Hud {
             ctx.drawCenteredTextWithShadow(font, mc.player.getBlockX() + " " + mc.player.getBlockY() + " "
                     + mc.player.getBlockZ(), box[0] + Minimap.VIEW / 2, box[1] + Minimap.VIEW + 5, Theme.TEXT);
         }
+        closeScaled(ctx);
         Navigation.render(ctx, mc);
         if (c.keystrokes) {
             int[] b = place(ctx, "keys", 6, sh - 90, 62, 62);
@@ -272,11 +303,18 @@ public final class Hud {
                 int y = b[1] + (int) ((1f - al) * 12);
                 Theme.round(ctx, x, y, 140, boxH, 5, Theme.fade(Theme.BG, al));
                 String hp = String.format("%.1f HP", targetHp);
-                ctx.drawText(font, font.trimToWidth(targetName, 138 - font.getWidth(hp) - 8), x + 8, y + 6,
+                int hpColor = c.hpColor ? Theme.hp(shownHealth) : Theme.accent();
+                String mark = c.isFriend(targetName) ? c.friendMark(targetName) : "";
+                int nameX = x + 8;
+                if (!mark.isEmpty()) {
+                    ctx.drawText(font, mark, nameX, y + 6, Theme.fade(0xFF000000 | c.friendRgb(), al), true);
+                    nameX += font.getWidth(mark) + 4;
+                }
+                ctx.drawText(font, font.trimToWidth(targetName, 138 - font.getWidth(hp) - (nameX - x) - 2), nameX, y + 6,
                         Theme.fade(Theme.TEXT, al), true);
-                ctx.drawText(font, hp, x + 132 - font.getWidth(hp), y + 6, Theme.fade(Theme.accent(), al), true);
+                ctx.drawText(font, hp, x + 132 - font.getWidth(hp), y + 6, Theme.fade(hpColor, al), true);
                 ctx.fill(x + 8, y + 19, x + 132, y + 23, Theme.fade(0xFF273244, al));
-                ctx.fill(x + 8, y + 19, x + 8 + (int) (124 * shownHealth), y + 23, Theme.fade(Theme.accent(), al));
+                ctx.fill(x + 8, y + 19, x + 8 + (int) (124 * shownHealth), y + 23, Theme.fade(hpColor, al));
                 if (c.inspect && targetGear) {
                     for (int i = 0; i < gear.length; i++) {
                         int gx = x + 6 + i * 22;
@@ -314,16 +352,63 @@ public final class Hud {
             int[] b = place(ctx, "overlay", sw - size[0] - 8, sh - size[1] - 40, size[0], size[1]);
             Overlay.draw(ctx, b[0], b[1]);
         }
+        closeScaled(ctx);
         Features.render(ctx, mc, editing);
         More.render(ctx, mc, editing);
         Planner.render(ctx, mc, editing);
+        closeScaled(ctx);
+        nickPlates(ctx, mc);
         DamageNumbers.render(ctx, mc);
         HitParticles.render(ctx, mc);
         Info.bars(ctx, mc);
         list(ctx, "info", 6, 140, editing && Info.LINES.isEmpty() ? List.of("Інформація") : Info.LINES);
+        closeScaled(ctx);
         Extras.renderNotes(ctx);
         if (c.lowHpWarning && mc.player.getHealth() > 0 && mc.player.getHealth() <= 6) {
             ctx.drawCenteredTextWithShadow(font, "Мало здоров'я!", sw / 2, sh / 2 - 30, 0xFFFF5555);
+        }
+    }
+
+    private static long lastPlates;
+
+    /** True while the mod draws the backgrounds of nicks itself, so the game's own label is left empty. */
+    public static boolean platesRecent() {
+        return System.nanoTime() - lastPlates < 200_000_000L;
+    }
+
+    /**
+     * Nick above the head with a colored background. The game's label for these players is hidden (see EntityMixin)
+     * and drawn here instead, because the background of the game's own label cannot be changed from the outside.
+     */
+    private static void nickPlates(DrawContext ctx, MinecraftClient mc) {
+        Config c = AzureVisuals.config;
+        if (!c.nickStyle || (c.nickBgArgb(0) == 0 && c.nickBgArgb(1) == 0)) return;
+        lastPlates = System.nanoTime();
+        TextRenderer font = mc.textRenderer;
+        int sw = ctx.getScaledWindowWidth();
+        int sh = ctx.getScaledWindowHeight();
+        for (PlayerEntity other : mc.world.getPlayers()) {
+            if (other == mc.player || other.isInvisible() || other.isSpectator()) continue;
+            if (mc.player.squaredDistanceTo(other) > 64 * 64) continue;
+            String name = other.getName().getString();
+            int kind = c.nickKind(name);
+            int bg = c.nickBgArgb(kind);
+            if (bg == 0) continue;
+            float[] p = Projection.project(mc, other.getX(), other.getY() + other.getHeight() + 0.5
+                    - (other.isSneaking() ? 0.25 : 0.0), other.getZ(), sw, sh);
+            if (p == null) continue;
+            float k = 0.025f * p[2];
+            if (k < 0.3f || k > 3f) continue;
+            String label = c.nickIcon(name, kind) + name;
+            int rgb = c.nickRgb(name, kind);
+            int color = 0xFF000000 | (rgb == -1 ? 0xFFFFFF : rgb);
+            int w = font.getWidth(label);
+            ctx.getMatrices().pushMatrix();
+            ctx.getMatrices().translate(p[0], p[1]);
+            ctx.getMatrices().scale(k, k);
+            ctx.fill(-w / 2 - 2, -1, -w / 2 + w + 2, 10, bg);
+            ctx.drawText(font, label, -w / 2, 0, color, false);
+            ctx.getMatrices().popMatrix();
         }
     }
 

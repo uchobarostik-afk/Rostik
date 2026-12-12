@@ -13,6 +13,38 @@ public final class Tweaks {
     static final String[] TIMES = {"Як на сервері", "Світанок", "День", "Захід сонця", "Ніч", "Свій"};
     private static final long[] TIME_VALUES = {0, 0, 6000, 12500, 18000};
     static final String[] WEATHER = {"Як на сервері", "Ясно", "Дощ / сніг", "Гроза"};
+    static final String[] SKY_NAMES = {"Стандартне", "Блакитне", "Рожеве", "Фіолетове", "Помаранчеве", "Зелене", "Червоне",
+            "Темно-синє", "Чорне", "Білий туман"};
+    private static final int[] SKY_COLORS = {-1, 0x7EC8FF, 0xFF9EC8, 0xB28DFF, 0xFFB066, 0x8DE3A1, 0xFF6B6B, 0x0B1E4A,
+            0x000000, 0xE8EEF5};
+    static final String[] CLOUD_NAMES = {"Стандартні", "Білі", "Рожеві", "Фіолетові", "Золоті", "Зелені", "Червоні", "Сині",
+            "Темні"};
+    private static final int[] CLOUD_COLORS = {-1, 0xFFFFFF, 0xFFC0DD, 0xC8A8FF, 0xFFD98A, 0xB5F2C4, 0xFF8E8E, 0x8EB8FF,
+            0x4A4A55};
+    static final String[] STAR_NAMES = {"Як є", "Яскраві", "Завжди видно", "Сховані"};
+
+    /** Own sky color as RGB, or -1 to keep the game's. Read by the world mixin, client side only. */
+    public static int skyRgb() {
+        Config c = AzureVisuals.config;
+        return c == null ? -1 : SKY_COLORS[Math.floorMod(c.skyColor, SKY_COLORS.length)];
+    }
+
+    public static int cloudRgb() {
+        Config c = AzureVisuals.config;
+        return c == null ? -1 : CLOUD_COLORS[Math.floorMod(c.cloudColor, CLOUD_COLORS.length)];
+    }
+
+    /** New star brightness (0 to 1) for the chosen mode, or -1 to keep the game's value. */
+    public static float starBrightness(float original) {
+        Config c = AzureVisuals.config;
+        if (c == null) return -1f;
+        return switch (Math.floorMod(c.starMode, STAR_NAMES.length)) {
+            case 1 -> Math.min(1f, original * 1.6f + (original > 0.02f ? 0.2f : 0f));
+            case 2 -> 1f;
+            case 3 -> 0f;
+            default -> -1f;
+        };
+    }
 
     private static boolean weatherChanged, sprinting;
     private static float oldRain, oldThunder;
@@ -91,19 +123,53 @@ public final class Tweaks {
         return Math.round((slot - selected) * 20f);
     }
 
+    private static final Map<Screen, Long> CLOSING = new WeakHashMap<>();
+    private static final Map<Screen, Boolean> CLOSE_DONE = new WeakHashMap<>();
+    private static final float OPEN_TIME = 220_000_000f, CLOSE_TIME = 150_000_000f;
+
+    /**
+     * Called when a window is about to close. Returns true when the close is put off so the closing animation can play;
+     * the window is then closed for real when the animation ends.
+     */
+    public static boolean delayClose(Screen screen) {
+        if (!AzureVisuals.config.smoothInventory || CLOSE_DONE.containsKey(screen)) return false;
+        CLOSING.putIfAbsent(screen, System.nanoTime());
+        return true;
+    }
+
     static void registerInventoryAnimation() {
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (!(screen instanceof HandledScreen<?>)) return;
             OPENED.putIfAbsent(screen, System.nanoTime());
             boolean[] pushed = {false};
             ScreenEvents.beforeRender(screen).register((s, ctx, mouseX, mouseY, delta) -> {
-                float t = (System.nanoTime() - OPENED.getOrDefault(s, 0L)) / 220_000_000f;
-                pushed[0] = AzureVisuals.config.smoothInventory && t < 1f;
-                if (!pushed[0]) return;
-                float ease = Theme.ease(t);
-                float scale = 0.9f + 0.1f * ease;
+                long now = System.nanoTime();
+                Long closeStart = CLOSING.get(s);
+                float ease;
+                float scale;
+                float shift;
+                if (closeStart != null) {
+                    float u = (now - closeStart) / CLOSE_TIME;
+                    if (u >= 1f) {
+                        CLOSING.remove(s);
+                        CLOSE_DONE.put(s, true);
+                        s.close();
+                        return;
+                    }
+                    ease = Theme.ease(u);
+                    scale = 1f - 0.1f * ease;
+                    shift = ease * 24f;
+                } else {
+                    float t = (now - OPENED.getOrDefault(s, 0L)) / OPEN_TIME;
+                    if (!AzureVisuals.config.smoothInventory || t >= 1f) return;
+                    ease = Theme.ease(t);
+                    scale = 0.9f + 0.1f * ease;
+                    shift = (1f - ease) * 24f;
+                }
+                if (!AzureVisuals.config.smoothInventory) return;
+                pushed[0] = true;
                 ctx.getMatrices().pushMatrix();
-                ctx.getMatrices().translate(s.width / 2f, s.height / 2f + (1f - ease) * 24f);
+                ctx.getMatrices().translate(s.width / 2f, s.height / 2f + shift);
                 ctx.getMatrices().scale(scale, scale);
                 ctx.getMatrices().translate(-s.width / 2f, -s.height / 2f);
             });

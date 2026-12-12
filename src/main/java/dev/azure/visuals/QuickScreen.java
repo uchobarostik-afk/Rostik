@@ -1,6 +1,10 @@
 package dev.azure.visuals;
 
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.input.KeyInput;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.util.InputUtil;
+import org.lwjgl.glfw.GLFW;
 
 import java.lang.reflect.Field;
 
@@ -13,8 +17,16 @@ class QuickScreen extends PanelScreen {
             {"K/D", "killStats"}, {"Графік пінгу", "speedGraph"}, {"Плащі", "showCapes"}, {"Підказки крафтів", "recipeHints"},
             {"Зелені друзі", "friendGreen"}, {"Авто-спринт", "autoSprint"}};
 
+    /** True while the panel waits for the new key for opening itself. */
+    private boolean waitingKey;
+
     QuickScreen() {
         super("Швидкі налаштування", null);
+    }
+
+    @Override
+    int ph() {
+        return PH + 26;
     }
 
     private static boolean get(String name) {
@@ -45,10 +57,26 @@ class QuickScreen extends PanelScreen {
             String key = ITEMS[i][1];
             area(x, y, 136, 18, () -> flip(key));
         }
+        int by = py() + 32 + (ITEMS.length / 2) * 20 + 8;
+        String keyName = AzureVisuals.quickKeyBinding == null ? "—"
+                : AzureVisuals.quickKeyBinding.getBoundKeyLocalizedText().getString();
+        String text = waitingKey ? "Натисни клавішу…  Esc — скасувати, Del — зняти" : "Клавіша панелі: " + keyName + "  (клік — змінити)";
+        button(ctx, text, px() + 12, by, PW - 24, mx, my, () -> waitingKey = true);
     }
 
     @Override
-    public boolean keyPressed(net.minecraft.client.input.KeyInput input) {
+    public boolean keyPressed(KeyInput input) {
+        if (waitingKey) {
+            waitingKey = false;
+            KeyBinding target = AzureVisuals.quickKeyBinding;
+            int key = input.key();
+            if (target != null && key != GLFW.GLFW_KEY_ESCAPE) {
+                target.setBoundKey(key == GLFW.GLFW_KEY_DELETE ? InputUtil.UNKNOWN_KEY : InputUtil.Type.KEYSYM.createFromCode(key));
+                KeyBinding.updateKeysByCode();
+                client.options.write();
+            }
+            return true;
+        }
         if (input.key() == AzureVisuals.codeOf(AzureVisuals.quickKeyBinding)) {
             close();
             return true;
